@@ -5,7 +5,7 @@ Este arquivo é o ponto de partida de cada sessão que adapta o TerrariaModder (
 ## Como usar este arquivo (instruções para o próximo agente)
 
 1. Leia este arquivo inteiro. Depois leia `CONTRIBUTING.md`, `docs/core-api-reference.md` e `docs/harmony-basics.md`.
-2. Entre no plan mode e resolva as "Decisões em aberto" abaixo com `AskUserQuestion` antes de escrever o plano.
+2. O plano do M1 já foi aprovado (`docs/plano-m1.md`). Comece pelo "Pedido ao r" do plano e confira se `/tmp/terraria-in` existe.
 3. Implemente **só o próximo marco** da tabela abaixo, na ordem núcleo (ferramenta de diff e Core) → integração (build e deploy) → mods de exemplo.
 4. Salve o plano da sessão em `docs/plano-m1.md`.
 5. Ao fechar o marco, siga a seção 4 do `WORK_TEMPLATE.md` e encerre a sessão.
@@ -42,12 +42,13 @@ Este arquivo é o ponto de partida de cada sessão que adapta o TerrariaModder (
 
 | Marco | Estado | Sessão |
 |---|---|---|
-| **M1: Core e injetor rodando no Terraria 1.4.6 (single-player)** | próximo | — |
+| **M1: Core e injetor rodando no Terraria 1.4.6 (single-player)** | próximo (plano aprovado em [`plano-m1.md`](plano-m1.md)) | — |
 
 ## Ambiente
 
 - Máquina: Artix Linux, usuário `t` **sem sudo**. Os comandos de root e os do usuário `r` rodam na sessão do `r`, nunca com `su - r`.
-- **O jogo está na home do usuário `r`** (`/home/r/.local/share/Steam/steamapps/common/Terraria`, sem permissão de leitura para `t`). O prefixo do Proton deve estar em `/home/r/.local/share/Steam/steamapps/compatdata/105600/pfx`.
+- **O jogo está em `/mnt/transition/SteamLibrary/steamapps/common/Terraria`**, sem permissão de leitura para `t`. O prefixo do Proton deve estar em `/mnt/transition/SteamLibrary/steamapps/compatdata/105600/pfx`.
+- **Ponte com o `r`:** o `r` copia os arquivos do jogo para `/tmp/terraria-in` (o `t` só lê). O `t` gera o build em `/tmp/terraria-out` e o `r` roda `scripts/deploy.sh --install`. Não mexer em outros diretórios pelo `socat` sem permissão explícita do usuário.
 - .NET SDK 8.0.133 instalado (`/usr/bin/dotnet`). Não há `mono` nem `ilspycmd`.
 - O Terraria roda pelo Proton forçado, com estas opções de inicialização na Steam para abrir o injetor:
 
@@ -58,13 +59,13 @@ Este arquivo é o ponto de partida de cada sessão que adapta o TerrariaModder (
 - Testes: o repositório não tem suíte automatizada. A verificação é o build do Core e dos mods com `dotnet build`, mais o teste humano no jogo.
 - Teste humano (o agente não faz): o usuário abre o jogo, aperta F6 e manda os logs.
 
-## Decisões em aberto (perguntar no início do M1)
+## Decisões do M1 (respondidas em 2026-12-05)
 
-1. **Arquivos do jogo para o `t`:** como o `t` acessa `Terraria.exe` (1.4.6) e as DLLs do XNA do prefixo do Proton? Por exemplo, o `r` copia esses arquivos para uma pasta legível pelo `t`, ou o trabalho roda na sessão do `r`.
-2. **Referência 1.4.5.8:** para o diff de metadados, há uma cópia do `Terraria.exe` 1.4.5.8? Se não houver, o diff fica entre os alvos que o Core procura e o 1.4.6.
-3. **Injetor:** depois de ver o `TerrariaInjector.log`, decidir se o injetor atual serve no 1.4.6 ou se o fork precisa incluir o código dele.
-4. **Mods de exemplo:** quais dos 13 mods em `src/` precisam funcionar no M1 (sugestão: só SkipIntro, como teste de fumaça).
-5. **Build no Linux:** compilar `net48` com o .NET SDK 8 mais o pacote `Microsoft.NETFramework.ReferenceAssemblies`, sobrescrevendo os caminhos do XNA (ex.: `Directory.Build.props` ou uma propriedade MSBuild). Confirmar com o usuário antes de mudar os `.csproj` do original.
+1. **Arquivos do jogo:** o `r` copia para `/tmp/terraria-in` (comando no plano). O deploy é feito pelo `r` a partir de `/tmp/terraria-out`.
+2. **Referência 1.4.5.8:** não há. O diff compara os alvos que o Core procura com o 1.4.6.
+3. **Injetor:** ainda em aberto. Decidir no bloco A, depois de ler o `TerrariaInjector.log`. Se ele não servir, parar e perguntar.
+4. **Mods de exemplo:** só o SkipIntro precisa funcionar. Os outros só tentam compilar.
+5. **Build no Linux:** `Directory.Build.props` novo na raiz, sem alterar os `.csproj` originais. O restore do NuGet pelo nuget.org está liberado.
 
 ## Próximo passo: M1 (Core e injetor rodando no Terraria 1.4.6)
 
