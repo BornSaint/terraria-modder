@@ -1,58 +1,59 @@
-# Plano M1: Core e injetor rodando no Terraria 1.4.6 (single-player)
+# Plano M1: build no Linux e teste de mods no Terraria 1.4.6 (single-player)
 
 ## Contexto
-No 1.4.6 o F6 não abre o menu de mods. Objetivo: diagnosticar pelo log, corrigir os alvos de reflexão/Harmony do Core e compilar no Linux, sem depender do upstream. Ao aprovar, este plano é copiado para `docs/plano-m1.md` (primeiro commit).
+O Core 0.4.3 já carrega sem erro no 1.4.6 pelo injetor (F6 abre o menu, log sem ERROR/WARN, "Loaded 0 mod(s)"). O diagnóstico, o diff de metadados e as correções do plano antigo saem. Falta compilar o Core e os mods no Linux e confirmar que mods carregam. Este plano substitui `docs/plano-m1.md` (primeiro commit, bloco A).
 
 ## Decisões do usuário (2026-12-05)
-- Jogo em `/mnt/transition/SteamLibrary/steamapps/common/Terraria` (só o `r` lê). O `r` copia os arquivos para `/tmp/terraria-in`; o `t` só lê dali.
-- Deploy: eu gero a saída em `/tmp/terraria-out` + `deploy.sh`; o `r` roda o script. Não mexo em outros diretórios via socat sem permissão.
-- Sem cópia do 1.4.5.8: o diff é "alvos que o Core procura × 1.4.6".
-- Só o SkipIntro precisa funcionar; os outros 12 só tentam compilar (falha deles não bloqueia).
+- Jogo em `/mnt/transition/SteamLibrary/steamapps/common/Terraria` (só o `r` lê). Entrada em `/tmp/terraria-in` (o `t` só lê); saída em `/tmp/terraria-out`; o `r` roda `scripts/deploy.sh --install`.
+- Injetor atual serve. Proton Experimental, prefixo em `/home/r/proton-pfx/105600`.
+- Só o SkipIntro precisa funcionar; os outros 12 mods só tentam compilar (falha não bloqueia).
 - Build Linux por `Directory.Build.props` novo na raiz; `.csproj` originais intactos. NuGet do nuget.org liberado.
+- Deploy instala só os mods; o Core 0.4.3 instalado fica (`--with-core` opcional).
+- No teste, instalar só o SkipIntro.
+- A 1.4.6 Windows usa FNA. O `Terraria.exe` referencia os nomes `Microsoft.Xna.Framework*` (visto por `strings`); falta saber onde esses assemblies estão.
 
-## Pedido ao r (antes do bloco A)
-```bash
-G=/mnt/transition/SteamLibrary/steamapps/common/Terraria
-mkdir -p /tmp/terraria-in/xna /tmp/terraria-in/logs
-cp "$G/Terraria.exe" "$G"/TerrariaInjector.log /tmp/terraria-in/
-cp -r "$G/TerrariaModder/core/logs/." /tmp/terraria-in/logs/
-cp "$G"/TerrariaModder/core/deps/*.dll /tmp/terraria-in/ 2>/dev/null   # 0Harmony, Mono.Cecil
-cp "$G/FNA.dll" /tmp/terraria-in/xna/   # 1.4.6 Windows usa FNA, não XNA
-chmod -R a+rX /tmp/terraria-in
-```
-(Caminhos de deps/logs serão conferidos com `ls` antes; se algo não existir, o `r` me manda o `ls`.)
+## Estado de `/tmp/terraria-in` (conferido)
+`Terraria.exe` (Windows, 14:28), `0Harmony.dll`, `Mono.Cecil.dll`, `logs/` (injetor + sessão). `xna/` vazio.
 
 ## PRIORIDADES (ordem)
-1. A. Diagnóstico pelos logs (barato, decide o resto).
-2. B. Ferramenta de diff de metadados (`tools/MetaDiff`, net8.0 + Mono.Cecil).
-3. C. Correções no Core + valores de versão em dados.
-4. D. Build Linux (`Directory.Build.props`) + `scripts/deploy.sh`.
-5. E. Fechamento: `docs/progresso.md`.
-(D pode ser adiantado se C precisar compilar para testar; a ordem de commits fica A→E.)
+1. **A. Build no Linux:** descobrir a referência do `Microsoft.Xna.Framework`, `Directory.Build.props`, `scripts/build.sh`.
+2. **B. Deploy:** `scripts/deploy.sh` (`build/` → `/tmp/terraria-out`; `--install` com backup).
+3. **C. Teste de mods:** instalar só o SkipIntro; teste humano.
+4. **D. Fechamento:** `docs/progresso.md`.
 
 ## ESPECIFICAÇÃO
-- **A:** anotar em `docs/progresso.md` o primeiro erro do `TerrariaInjector.log` e do log de sessão mais novo do Core. Decidir se o injetor atual serve (pergunta ao usuário se não servir; incluir código do injetor fica fora do M1 salvo aprovação).
-- **B:** `tools/MetaDiff` (README). Entrada: `Terraria.exe` + `tools/MetaDiff/targets.json` (tipo, membro, tipo de membro, assinatura esperada, arquivo de origem). Saída: tabela texto `OK | AUSENTE | ASSINATURA_MUDOU` e código de saída 1 se houver quebra. A lista de alvos é extraída por grep dos ~230 usos de `AccessTools`/`GetMethod`/`GetField`/`[HarmonyPatch]` em `src/Core` (worker-haiku extrai para JSON; eu confiro amostra).
-- **C:** corrigir cada alvo AUSENTE/ASSINATURA_MUDOU; priorizar o caminho do F6 (`UI/`, `Input/`, `PluginLoader.cs`, `UI/ModMenu.cs`) e `Events/EventPatches.cs`. Valores dependentes de versão (`MessageID.Count` em `Net/PacketIds.cs`, 6145 em `Assets/AssetSystem.cs:308`) passam a ser lidos de arquivo de dados (`core/version-data.json` ou leitura por reflexão do próprio jogo, com o JSON como fallback). `Net/` e `Server/` só precisam compilar.
-- **D:** `Directory.Build.props` condicional a `'$(OS)' != 'Windows_NT'`: adiciona `Microsoft.NETFramework.ReferenceAssemblies` e reescreve `HintPath` de Terraria/XNA/Harmony para `$(TerrariaDir)` (padrão `/tmp/terraria-in`). `scripts/build.sh` (Core + mods, como `build.bat`) e `scripts/deploy.sh` (copia `build/` → `/tmp/terraria-out`; modo `--install` que o `r` roda para copiar de `/tmp/terraria-out` para a pasta do jogo, com backup do que sobrescrever).
-- **E:** relatório no formato da seção 4 do WORK_TEMPLATE.
+- **A1. Referência do XNA/FNA:** listar por Cecil (só metadados) as `AssemblyReferences` e os `EmbeddedResources` do `Terraria.exe`.
+  - Se o FNA estiver embutido como recurso: extrair para `/tmp/terraria-build/` e referenciar dali.
+  - Se for um assembly solto na pasta do jogo: pedir ao `r` que copie para `/tmp/terraria-in/xna/` (comando abaixo).
+  - Se nenhum dos dois: parar e perguntar ao usuário.
+- **A2. `Directory.Build.props`** condicional a `'$(OS)' != 'Windows_NT'`: `TerrariaDir` (padrão `/tmp/terraria-in`), pacote `Microsoft.NETFramework.ReferenceAssemblies`, e um target antes de `ResolveAssemblyReferences` que troca o `HintPath` de `Terraria`, `0Harmony` e `Microsoft.Xna.Framework*` pelos caminhos do Linux. Os nomes e caminhos ficam em propriedades do props, não espalhados.
+- **A3. `scripts/build.sh`:** espelha o `build.bat`. Compila `src/Core/TerrariaModder.Core.csproj` (falha aborta) e cada `src/<Mod>/<Mod>.csproj`; imprime OK/ERRO por mod e o total. Código de saída 1 só se o Core ou o SkipIntro falharem.
+- **B. `scripts/deploy.sh`:** sem argumento, copia `build/` para `/tmp/terraria-out` no layout do `deploy.bat` (`TerrariaModder/core`, `TerrariaModder/mods/<id>/` com `manifest.json`). Com `--install` (rodado pelo `r`): copia de `/tmp/terraria-out` para a pasta do jogo e guarda o que sobrescrever em `TerrariaModder.bak-<data>/`. Não instala o Core por padrão (o 0.4.3 instalado já funciona); `--with-core` instala o Core compilado.
+- **C.** Instalar só o SkipIntro (os outros só compilam). O `r` abre o jogo, aperta F6, confirma os mods no menu e copia os logs novos para `/tmp/terraria-in/logs`. Eu leio o log: mods carregados e 0 linhas `ERROR` de patch.
+- **D.** Relatório no formato da seção 4 do WORK_TEMPLATE, M1 marcado feito, "Próximo passo" escrito.
+
+## Pedido ao r (só se A1 mostrar assembly solto)
+```bash
+G=/mnt/transition/SteamLibrary/steamapps/common/Terraria
+ls "$G"/*.dll
+cp "$G"/<DLLs indicadas> /tmp/terraria-in/xna/ && chmod -R a+rX /tmp/terraria-in
+```
 
 ## METAS (medidor)
-- MetaDiff no 1.4.6: 0 alvos quebrados no caminho do Core usado em single-player (Net/Server podem ficar listados como conhecidos).
-- `scripts/build.sh`: Core e SkipIntro compilam com 0 erros; nº de mods restantes que compilam anotado.
-- Log do Core após teste humano: 0 linhas de erro de patch.
+- `scripts/build.sh`: Core e SkipIntro com 0 erros; nº de mods restantes que compilam anotado.
+- Log do Core após o teste: SkipIntro em "Loaded N mod(s)" e 0 linhas de erro de patch.
 
 ## VERIFICAÇÃO
-- Sem suíte automatizada: verificação = `scripts/build.sh` + `dotnet run --project tools/MetaDiff -- /tmp/terraria-in/Terraria.exe`.
-- Crítico cego (skill critico-cego) ao fim de cada bloco sobre as saídas (relatório do MetaDiff, log de build, README), não sobre o código; nova instância até sobrarem só menores.
-- **Pendente (teste humano):** o `r` roda `deploy.sh --install`, abre o jogo pelo injetor, aperta F6, confirma o menu e o SkipIntro, e copia os logs novos para `/tmp/terraria-in`.
+- Sem suíte automatizada: `scripts/build.sh` verde para Core e SkipIntro; `scripts/deploy.sh` gera a árvore esperada em `/tmp/terraria-out` (conferida com `find`).
+- Crítico cego (skill critico-cego) no fim dos blocos A e B sobre as saídas (log do build, árvore do deploy, mensagens dos scripts), não sobre o código. Nova instância até sobrarem só menores.
+- **Pendente (teste humano):** o `r` roda `deploy.sh --install`, abre o jogo pelo injetor, aperta F6, confirma o SkipIntro e manda os logs.
 
 ## LIMITES DO CICLO
-- Sem decompilação completa: só metadados (Cecil/Reflection). Corpo de método: peço ao usuário que cole do ILSpy.
-- Não versionar Terraria.exe/XNA. Nada em `mod-manager/`. Não alterar os `.csproj` originais.
-- Só toco `/tmp/terraria-in` (leitura) e `/tmp/terraria-out` (escrita); limpo o que criei em /tmp ao fim.
-- Se o injetor não servir no 1.4.6: paro e pergunto (substituí-lo vira M1.1 ou M2).
+- Sem decompilação: só metadados (Cecil/Reflection). Bloqueio: paro e aviso.
+- Não versionar `Terraria.exe`, FNA/XNA nem DLLs do jogo. Nada em `mod-manager/`. `.csproj` originais intactos.
+- Leio `/tmp/terraria-in`; escrevo só em `/tmp/terraria-out` e `/tmp/terraria-build`; apago o que criei em /tmp no fim.
+- Mod que não compilar por API do 1.4.6: anotado em "Pendências", não corrigido neste marco.
 - Commits por bloco em português, terminando com "(M1, bloco X)", push para `origin main`.
 
 ## PRONTO QUANDO
-No 1.4.6, abrindo pelo injetor, F6 abre o menu de mods, o SkipIntro carrega e o log do Core não mostra erro de patch (confirmado pelo usuário). Build do Core e do SkipIntro verde no Linux; `docs/progresso.md` atualizado e M1 marcado feito.
+Build do Core e do SkipIntro verde no Linux; no 1.4.6, abrindo pelo injetor, F6 abre o menu, o SkipIntro carrega e o log do Core não mostra erro de patch (confirmado pelo usuário); `docs/progresso.md` atualizado e M1 marcado feito.
