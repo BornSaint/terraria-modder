@@ -148,6 +148,12 @@ Pedido do usuário. Decisões: carga pelo log + uso básico pelo usuário, mundo
 - **Lote 3:** debug-tools. Console (Ctrl + tecla "Tilde") com `help`; API em `localhost:7878` respondeu `status`, `mods` (14 Loaded), `health` (0 erros), `player`, `world`, `diagnostics`.
 - Log do Core: `Loaded 13 mod(s), 0 dependency error(s), 0 load error(s)` (14 com o debug-tools), 0 `ERROR`; único `WARN` é o StorageHub criando config de mundo novo.
 - **Correção no ItemSpawner** (commit `e739761`): o catálogo guardava os nomes no idioma em que foi montado. Agora a busca aceita também o nome em inglês (lido de `Terraria.Localization.Content.en-US.Items.json`, embutido no `Terraria.exe`) e o catálogo é refeito quando `Language.ActiveCulture` muda. Confirmado pelo usuário nos dois idiomas. `ItemID.Search` não compila nos mods (`IdDictionary` fica no ReLogic); usado `ContentSamples.ItemPersistentIdsByNetIds`.
+- **Testes pela API do DebugTools** (pedido do usuário; sem screenshots, conferência visual pelo usuário):
+  - WhipStacking: `Main.player[0].maxTagEffects` = 5 ligado, 1 desligado (valor vanilla do 1.4.6, confirmado no `Player` decompilado).
+  - BiomeSpread: `WorldGen.AllowedToSpreadInfections` = `false` com o mod ligado; `true` ao desligar.
+  - SeedLab: `seed-lab.toggle endless_halloween` liga e desliga `Main.forceHalloweenForever`. **Defeito do mod original:** `seed-lab.reset` não reverte, porque `InitFromWorldFlags` lê as flags já alteradas pelo SeedLab como originais do mundo e depois recarrega o estado salvo.
+  - Randomizer: `ModuleRecipes` embaralha 3603/3603 resultados de receita; desligar restaura os originais.
+  - StorageHub: 3 baús registrados ao abrir (2 colocados pela API, o Mysterious Chest pelo usuário). Mysterious Chest com 40 espaços (tier 0). O clique virtual da API não colocou o item (local ocupado por um bloco, segundo o usuário).
 - **Atalhos no teclado ABNT2:** o 1.4.6 (FNA) lê as teclas pela posição do teclado americano. "Tilde" é a tecla `'` do ABNT2; o `\` padrão do AdminPanel não corresponde ao `\` do ABNT2. Basta refazer o atalho no F6. Sem mudança de código.
 
 ## Próximo passo: M3 (a definir)
@@ -157,7 +163,8 @@ O usuário ainda não definiu o M3. Na próxima sessão, pergunte o objetivo e e
 ## Pendências
 
 - Teste do fallback do OldManSpawn (entrada da Dungeon) num mundo com Skeletron derrotado (M2, item 4).
-- Mods de exemplo: funções avançadas (Randomizer e SeedLab ligados, Mysterious Chest do StorageHub, multiplayer) não foram testadas no 1.4.6.
+- Mods de exemplo: multiplayer, melhorias de capacidade do Mysterious Chest e os demais módulos do Randomizer e do SeedLab não foram testados no 1.4.6.
+- SeedLab: `seed-lab.reset` não reverte as mudanças (defeito do mod original).
 - Nomes de teclas no F6 seguem o layout americano; avaliar exibir o nome do layout real (baixa prioridade).
 - `build.bat`/`deploy.bat` (Windows) não foram alterados nem testados com o `Directory.Build.props` (ele só age fora do Windows).
 
