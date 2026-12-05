@@ -1,0 +1,10 @@
+{
+  "id": "old-man-spawn",
+  "name": "Old Man Spawn",
+  "version": "1.0.0",
+  "framework_version": ">=0.2.0",
+  "author": "BornSaint",
+  "description": "Teleports the player next to the Old Man when entering a single-player world",
+  "entry_dll": "OldManSpawn.dll",
+  "multiplayer": "client-only"
+}
