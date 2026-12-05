@@ -541,7 +541,7 @@ namespace TerrariaModder.Core.UI
                     if (hasKeybind)
                     {
                         var kb = modKeybinds[0];
-                        string keybindText = "Keybind: " + kb.CurrentKey + " (" + kb.Label + ")";
+                        string keybindText = "Keybind: " + kb.CurrentKey.ToDisplayString() + " (" + kb.Label + ")";
                         UIRenderer.DrawText(keybindText, x + 5, detailY + 72, UIColors.TextDim);
                     }
                 }
@@ -1249,7 +1249,7 @@ namespace TerrariaModder.Core.UI
                     var keyBg = hasConflict ? UIColors.Error : UIColors.HeaderBg;
                     UIRenderer.DrawRect(keyX, currentY + 2, keyW, ItemHeight - 6, keyBg);
 
-                    string keyText = isRebindingThis ? "..." : (kb.CurrentKey.Key == KeyCode.None ? "Unbound" : kb.CurrentKey.ToString());
+                    string keyText = isRebindingThis ? "..." : (kb.CurrentKey.Key == KeyCode.None ? "Unbound" : kb.CurrentKey.ToDisplayString());
                     var keyTextColor = kb.CurrentKey.Key == KeyCode.None ? UIColors.TextDim : (hasConflict ? UIColors.Text : UIColors.Success);
                     if (isRebindingThis) keyTextColor = UIColors.Text;
                     UIRenderer.DrawText(keyText, keyX + 5, currentY + 5, keyTextColor);

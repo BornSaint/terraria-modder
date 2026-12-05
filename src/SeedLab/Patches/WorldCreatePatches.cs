@@ -174,7 +174,11 @@ namespace SeedLab.Patches
                 return;
             }
 
-            _manager.InitFromWorldFlags();
+            // Restore the world's original flags first, otherwise InitFromWorldFlags
+            // would capture SeedLab's own changes as the world's originals.
+            // Skip the saved overrides, then overwrite them with the reset state.
+            _manager.Reset();
+            _manager.InitFromWorldFlags(loadSavedState: false);
             _manager.SaveState();
             _log.Info("[SeedLab] Reset all features to match world seed flags");
         }

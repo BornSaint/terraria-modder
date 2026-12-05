@@ -390,8 +390,9 @@ namespace SeedLab
         /// <summary>
         /// Initialize feature states from the world's actual seed flags.
         /// Captures world originals, sets initial state, loads saved overrides, then applies global flags.
+        /// Pass loadSavedState: false to ignore the saved overrides (used by the reset command).
         /// </summary>
-        public void InitFromWorldFlags()
+        public void InitFromWorldFlags(bool loadSavedState = true)
         {
             // 1. Capture world's original flag values (before any SeedLab modifications)
             _worldOriginalFlags.Clear();
@@ -416,7 +417,8 @@ namespace SeedLab
             _log.Info("[SeedLab] Features initialized from world flags");
 
             // 3. Load saved overrides (may change feature states)
-            LoadState();
+            if (loadSavedState)
+                LoadState();
 
             // 4. Apply global flags based on final feature states
             RecalculateGlobalFlags();

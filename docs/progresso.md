@@ -79,6 +79,7 @@ Este arquivo é o ponto de partida de cada sessão que adapta o TerrariaModder (
 - **Entrada do build (`/tmp/terraria-in`):** `Terraria.exe` e `0Harmony.dll` do jogo; em `xna/`, os encaminhadores `Microsoft.Xna.Framework{,.Graphics,.Game}.dll` e o `WineMono.FNA.dll` do wine-mono do Proton Experimental (`<SteamLibrary>/steamapps/common/Proton - Experimental/files/share/wine/mono/wine-mono-11.3.0/lib/mono/gac/`). `/tmp` é limpo no boot: o comando de cópia está no plano do M1 e na seção do M1 abaixo. Outra pasta: `TERRARIA_DIR=/caminho scripts/build.sh`.
 - **Ponte com o `r` (desde 2026-12-05, mantida para o M2):** socket `/tmp/r-bridge/sock` (pasta 700 com ACL só para `t`), aberto pelo `r` com `socat UNIX-LISTEN:/tmp/r-bridge/sock,fork,mode=666 EXEC:'bash -s',stderr`. Uso pelo `t`: `printf '%s\n' "<comando>" | socat -t 600 - UNIX-CONNECT:/tmp/r-bridge/sock`. Só para os comandos do plano; nunca sudo. Se não estiver no ar, pedir ao usuário que o `r` abra.
 - Teste humano (o agente não faz): o usuário abre o jogo, aperta F6 e manda os logs.
+- **Core instalado no jogo (desde 2026-12-05):** o Core compilado deste fork, não mais o 0.4.3 da release. Instale com `--with-core` quando o Core mudar; o original está em `TerrariaModder.bak-20261205-182847/`.
 
 ## Decisões do M1 (respondidas em 2026-12-05)
 
@@ -137,7 +138,7 @@ Plano em [`plano-m2.md`](plano-m2.md). Commits `542660c` (A) e o deste relatóri
 - Teste humano (usuário, 2026-12-05): (1) ao entrar no mundo, apareceu ao lado do Old Man; (2) ao morrer, renasceu no spawn normal (ao lado do Guia); (3) com o mod desligado no F6, reentrou no spawn normal. O item (4), mundo com Skeletron derrotado, não foi testado.
 - Crítico cego (gemini-4-neon-medium): A em 2 rodadas (corrigido: o README não dizia que, sem Dungeon, o mod não faz nada).
 - **Menores restantes:** `DistanceTiles` sempre põe o jogador à direita do Old Man, sem conferir se ali há bloco sólido.
-- **Pendente:** teste (4), fallback da Dungeon com Skeletron derrotado.
+- **Pendente:** ~~teste (4), fallback da Dungeon~~ feito em 2026-12-05 (ver "Pendências resolvidas").
 
 ## Teste dos 12 mods de exemplo (fora de marco, 2026-12-05)
 
@@ -151,10 +152,23 @@ Pedido do usuário. Decisões: carga pelo log + uso básico pelo usuário, mundo
 - **Testes pela API do DebugTools** (pedido do usuário; sem screenshots, conferência visual pelo usuário):
   - WhipStacking: `Main.player[0].maxTagEffects` = 5 ligado, 1 desligado (valor vanilla do 1.4.6, confirmado no `Player` decompilado).
   - BiomeSpread: `WorldGen.AllowedToSpreadInfections` = `false` com o mod ligado; `true` ao desligar.
-  - SeedLab: `seed-lab.toggle endless_halloween` liga e desliga `Main.forceHalloweenForever`. **Defeito do mod original:** `seed-lab.reset` não reverte, porque `InitFromWorldFlags` lê as flags já alteradas pelo SeedLab como originais do mundo e depois recarrega o estado salvo.
+  - SeedLab: `seed-lab.toggle endless_halloween` liga e desliga `Main.forceHalloweenForever`. **Defeito do mod original:** `seed-lab.reset` não reverte, porque `InitFromWorldFlags` lê as flags já alteradas pelo SeedLab como originais do mundo e depois recarrega o estado salvo. Corrigido depois (ver "Pendências resolvidas").
   - Randomizer: `ModuleRecipes` embaralha 3603/3603 resultados de receita; desligar restaura os originais.
   - StorageHub: 3 baús registrados ao abrir (2 colocados pela API, o Mysterious Chest pelo usuário). Mysterious Chest com 40 espaços (tier 0). O clique virtual da API não colocou o item (local ocupado por um bloco, segundo o usuário).
 - **Atalhos no teclado ABNT2:** o 1.4.6 (FNA) lê as teclas pela posição do teclado americano. "Tilde" é a tecla `'` do ABNT2; o `\` padrão do AdminPanel não corresponde ao `\` do ABNT2. Basta refazer o atalho no F6. Sem mudança de código.
+
+## Pendências resolvidas (fora de marco, 2026-12-05)
+
+Pedido do usuário: resolver as pendências. Sem subagents, sem crítico cego (fora do plan mode).
+
+- **SeedLab `seed-lab.reset`:** `CmdReset` agora chama `Reset()` (restaura as flags originais) e `InitFromWorldFlags(loadSavedState: false)` antes do `SaveState()`. Teste pela API: Endless Christmas (o mundo não tem) ligado e resetado volta a desligado. Os 15 seeds ligados juntos rodaram 30 s sem `ERROR`/`WARN`; o reset devolveu todos ao estado do mundo.
+  - **Efeito do defeito antigo:** o mundo de teste `mod_world_test2` ficou com `forceHalloweenForever` gravado no arquivo (o reset antigo capturou a flag como original e a proteção de salvamento a gravou). Decisão do usuário: deixar assim.
+- **MkDocs:** `exclude_docs` no `mkdocs.yml` tira `progresso.md` e `plano-*.md` do site. Não testado (sem `mkdocs` instalado).
+- **Nome das teclas no F6:** `KeyCode.GetDisplayName` e `KeyCombo.ToDisplayString` chamam `Keyboard.GetKeyFromScancodeEXT` do FNA por reflexão (sem ela, XNA, nada muda) e mostram a tecla do layout real. Usado só na tela do F6 (`ModMenu.cs`); o arquivo de atalhos continua com `ToString()`/`GetName`. Confirmado pelo usuário: o console aparece como `Ctrl+'` no ABNT2.
+- **Core do fork instalado (decisão do usuário):** `deploy.sh --install --with-core`. O Core 0.4.3 original está em `TerrariaModder.bak-20261205-182847/`.
+- **OldManSpawn, fallback da Dungeon:** Old Man morto pela API (`/api/npcs/kill`, tipo 37), saída e entrada no mundo pela API. Log: `Teleported to Dungeon entrance at (3451, 272)`; posição do jogador confere. O mod estava com `Enabled: false` desde o teste (3) do M2; o usuário religou no F6.
+- **Randomizer:** o usuário ligou os módulos pelo painel. Log sem `ERROR`/`WARN`, patches aplicados em Enemy Drops, Recipes, Shops, Fishing, Tile Drops, Spawns, Item Stats, Gravity (multiplicador alterado) e Weather. No jogo: Necromancer na porta da Dungeon e Pixies no spawn (Spawn Shuffle). Chest Loot e Starting Items só agem na criação de mundo (`IsWorldGen`) e não foram testados.
+- **Upstream:** sem mudanças; HEAD `7bb5d05` (Core 0.4.3).
 
 ## Próximo passo: M3 (a definir)
 
@@ -162,11 +176,6 @@ O usuário ainda não definiu o M3. Na próxima sessão, pergunte o objetivo e e
 
 ## Pendências
 
-- Teste do fallback do OldManSpawn (entrada da Dungeon) num mundo com Skeletron derrotado (M2, item 4).
-- Mods de exemplo: multiplayer, melhorias de capacidade do Mysterious Chest e os demais módulos do Randomizer e do SeedLab não foram testados no 1.4.6.
-- SeedLab: `seed-lab.reset` não reverte as mudanças (defeito do mod original). Correção numa sessão nova (decisão do usuário, 2026-12-05). Análise: `CmdReset` (`src/SeedLab/Patches/WorldCreatePatches.cs:169`) chama `InitFromWorldFlags` sem antes restaurar as flags originais (o `OnWorldUnload` faz `Reset()` antes; o comando não), então captura como "original" o que o SeedLab ligou; depois o `LoadState()` recarrega as escolhas salvas e o `SaveState()` grava de novo. A correção precisa restaurar `_worldOriginalFlags` antes de ler e não recarregar o estado salvo. Teste: `seed-lab.toggle endless_halloween`, `seed-lab.reset`, conferir `Main.forceHalloweenForever` pela API do DebugTools.
-- Nomes de teclas no F6 seguem o layout americano; avaliar exibir o nome do layout real (baixa prioridade).
+- Mods de exemplo não testados no 1.4.6: multiplayer, melhorias de capacidade do Mysterious Chest (depende de progressão; decisão do usuário: pendente), Randomizer Chest Loot e Starting Items (só na criação de mundo).
 - `build.bat`/`deploy.bat` (Windows) não foram alterados nem testados com o `Directory.Build.props` (ele só age fora do Windows).
-
-- Avaliar se `docs/progresso.md` e `docs/plano-*.md` devem sair do site MkDocs (`exclude_docs` no `mkdocs.yml`).
-- Acompanhar o upstream (`Inidar1/terraria-modder`). O último push foi em 2026-11-24, o mesmo dia do lançamento do 1.4.6, então o autor pode publicar suporte oficial.
+- Acompanhar o upstream (`Inidar1/terraria-modder`). Conferido em 2026-12-05: sem mudanças. O último push foi em 2026-11-24, o mesmo dia do lançamento do 1.4.6, então o autor pode publicar suporte oficial.

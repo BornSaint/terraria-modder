@@ -190,6 +190,59 @@ namespace TerrariaModder.Core.Input
             }
         }
 
+        private static System.Reflection.MethodInfo _layoutKeyMethod;
+        private static bool _layoutKeyLookupDone;
+
+        /// <summary>
+        /// Key name for display only (UI). On FNA with scancodes (Terraria 1.4.6),
+        /// key codes are physical positions on a US keyboard; this returns the name of
+        /// the key at that position in the user's actual layout (e.g. "'" instead of
+        /// "Tilde" on ABNT2). Never persist this value: use GetName for saved bindings.
+        /// </summary>
+        public static string GetDisplayName(int keyCode)
+        {
+            if (keyCode > None && keyCode < MouseLeft)
+            {
+                int layoutKey = GetLayoutKey(keyCode);
+                if (layoutKey != keyCode)
+                {
+                    if (layoutKey == 226) return "\\"; // Keys.OemBackslash (ABNT2/ISO extra key)
+                    string name = GetName(layoutKey);
+                    if (!name.StartsWith("Key")) return name;
+                }
+            }
+            return GetName(keyCode);
+        }
+
+        /// <summary>
+        /// Maps a physical (scancode) key to the key of the active layout via FNA's
+        /// Keyboard.GetKeyFromScancodeEXT. Returns keyCode unchanged when unavailable (XNA).
+        /// </summary>
+        private static int GetLayoutKey(int keyCode)
+        {
+            try
+            {
+                if (!_layoutKeyLookupDone)
+                {
+                    _layoutKeyLookupDone = true;
+                    var keysType = typeof(Microsoft.Xna.Framework.Input.Keys);
+                    _layoutKeyMethod = typeof(Microsoft.Xna.Framework.Input.Keyboard).GetMethod(
+                        "GetKeyFromScancodeEXT",
+                        System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static,
+                        null, new[] { keysType }, null);
+                }
+                if (_layoutKeyMethod == null) return keyCode;
+                object result = _layoutKeyMethod.Invoke(null, new object[] {
+                    System.Enum.ToObject(typeof(Microsoft.Xna.Framework.Input.Keys), keyCode) });
+                return result == null ? keyCode : System.Convert.ToInt32(result);
+            }
+            catch
+            {
+                _layoutKeyMethod = null;
+                return keyCode;
+            }
+        }
+
         /// <summary>
         /// Parse key name to code.
         /// </summary>

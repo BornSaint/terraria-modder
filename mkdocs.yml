@@ -11,6 +11,11 @@ repo_name: Inidar1/terraria-modder
 plugins:
   - search
 
+# Notas internas do fork (relatório de passagem e planos): fora do site.
+exclude_docs: |
+  progresso.md
+  plano-*.md
+
 extra:
   social:
     - icon: fontawesome/brands/discord

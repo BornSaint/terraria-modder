@@ -101,6 +101,20 @@ namespace TerrariaModder.Core.Input
             return string.Join("+", parts);
         }
 
+        /// <summary>
+        /// Combo text for display (UI), with key names from the user's actual layout.
+        /// Not for persistence: saved bindings use ToString().
+        /// </summary>
+        public string ToDisplayString()
+        {
+            var parts = new System.Collections.Generic.List<string>();
+            if (Ctrl) parts.Add("Ctrl");
+            if (Shift) parts.Add("Shift");
+            if (Alt) parts.Add("Alt");
+            if (Key != KeyCode.None) parts.Add(KeyCode.GetDisplayName(Key));
+            return string.Join("+", parts);
+        }
+
         public override bool Equals(object obj)
         {
             if (obj is KeyCombo other)
