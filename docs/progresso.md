@@ -5,9 +5,9 @@ Este arquivo é o ponto de partida de cada sessão que adapta o TerrariaModder (
 ## Como usar este arquivo (instruções para o próximo agente)
 
 1. Leia este arquivo inteiro. Depois leia `CONTRIBUTING.md`, `docs/core-api-reference.md` e `docs/harmony-basics.md`.
-2. O plano do M1 (build no Linux e teste de mods) foi reescrito e aprovado em 2026-12-05 (`docs/plano-m1.md`). Comece pelo bloco A1 (onde estão os assemblies `Microsoft.Xna.Framework*`) e confira se `/tmp/terraria-in` existe.
+2. O M1 está feito (2026-12-05). O próximo é o M2 (primeiro mod próprio): escreva o plano em plan mode antes de implementar.
 3. Implemente **só o próximo marco** da tabela abaixo, na ordem núcleo (ferramenta de diff e Core) → integração (build e deploy) → mods de exemplo.
-4. Salve o plano da sessão em `docs/plano-m1.md`.
+4. Salve o plano da sessão em `docs/plano-mN.md`.
 5. Ao fechar o marco, siga a seção 4 do `WORK_TEMPLATE.md` e encerre a sessão.
 
 ## Contexto e decisões do usuário (sessão de 2026-12-05)
@@ -46,7 +46,8 @@ Este arquivo é o ponto de partida de cada sessão que adapta o TerrariaModder (
 
 | Marco | Estado | Sessão |
 |---|---|---|
-| **M1: build no Linux e teste de mods no Terraria 1.4.6 (single-player)** | próximo (plano reescrito e aprovado em [`plano-m1.md`](plano-m1.md)) | — |
+| M1: build no Linux e teste de mods no Terraria 1.4.6 (single-player) | **feito** (2026-12-05, [`plano-m1.md`](plano-m1.md)) | 2026-12-05 |
+| **M2: primeiro mod próprio** | próximo (plano a escrever em plan mode) | — |
 
 ## Ambiente
 
@@ -62,7 +63,16 @@ Este arquivo é o ponto de partida de cada sessão que adapta o TerrariaModder (
 
   O log do Proton sai em `/home/r/steam-105600.log`.
 
-- Testes: o repositório não tem suíte automatizada. A verificação é o build do Core e dos mods com `dotnet build`, mais o teste humano no jogo.
+- Testes: o repositório não tem suíte automatizada. A verificação é o build (cerca de 1 min) mais o teste humano no jogo:
+
+  ```bash
+  scripts/build.sh                       # Core + 13 mods; sai com 1 só se o Core ou o SkipIntro falharem
+  scripts/deploy.sh --mods skip-intro    # gera /tmp/terraria-out (sem --mods: todos)
+  /tmp/terraria-out/deploy.sh --install  # como r; --with-core instala também o Core
+  ```
+
+- **Entrada do build (`/tmp/terraria-in`):** `Terraria.exe` e `0Harmony.dll` do jogo; em `xna/`, os encaminhadores `Microsoft.Xna.Framework{,.Graphics,.Game}.dll` e o `WineMono.FNA.dll` do wine-mono do Proton Experimental (`<SteamLibrary>/steamapps/common/Proton - Experimental/files/share/wine/mono/wine-mono-11.3.0/lib/mono/gac/`). `/tmp` é limpo no boot: o comando de cópia está no plano do M1 e na seção do M1 abaixo. Outra pasta: `TERRARIA_DIR=/caminho scripts/build.sh`.
+- **Ponte com o `r` (desde 2026-12-05, mantida para o M2):** socket `/tmp/r-bridge/sock` (pasta 700 com ACL só para `t`), aberto pelo `r` com `socat UNIX-LISTEN:/tmp/r-bridge/sock,fork,mode=666 EXEC:'bash -s',stderr`. Uso pelo `t`: `printf '%s\n' "<comando>" | socat -t 600 - UNIX-CONNECT:/tmp/r-bridge/sock`. Só para os comandos do plano; nunca sudo. Se não estiver no ar, pedir ao usuário que o `r` abra.
 - Teste humano (o agente não faz): o usuário abre o jogo, aperta F6 e manda os logs.
 
 ## Decisões do M1 (respondidas em 2026-12-05)
@@ -75,18 +85,40 @@ Este arquivo é o ponto de partida de cada sessão que adapta o TerrariaModder (
 6. **Novo escopo do M1 (2026-12-05):** como o Core carrega sem erro, os blocos A (diagnóstico), B (diff de metadados) e C (correções) saem. O M1 passa a ser **build no Linux + teste de mods**: compilar o Core e os mods no Linux, instalar o SkipIntro (e outros mods de exemplo, se compilarem) e confirmar que carregam no 1.4.6. O `plano-m1.md` precisa ser reescrito no plan mode antes de implementar.
 7. **Deploy e teste (2026-12-05):** o deploy instala só os mods e mantém o Core 0.4.3 instalado (`--with-core` opcional). No teste, instalar só o SkipIntro.
 
-## Próximo passo: M1 (build no Linux e teste de mods no Terraria 1.4.6)
+## M1: build no Linux e teste de mods no Terraria 1.4.6
 
-O diagnóstico já foi feito fora do plano: o Core 0.4.3 carrega sem erro no 1.4.6 (ver "Achado" e "F6 abre o menu" no topo). Escopo novo, a reescrever em `plano-m1.md` no plan mode:
+Plano em [`plano-m1.md`](plano-m1.md). Commits `029ce5b` (A), `6da28dd` (B) e o deste relatório (D). O bloco C (teste) não gerou arquivos. Subagents: crítico cego (skill `critico-cego`, Claude Sonnet 5.5) em 3 rodadas no bloco A e 2 no B.
 
-- **A. Build no Linux:** `Directory.Build.props` condicional que referencia `Terraria.exe`, o FNA (descobrir se está embutido no `Terraria.exe` ou se o Core precisa de outra referência para `Microsoft.Xna.Framework`) e o Harmony em `/tmp/terraria-in`. `scripts/build.sh` compila o Core e os mods.
-- **B. Deploy:** `scripts/deploy.sh` copia `build/` para `/tmp/terraria-out`; `--install` (rodado pelo `r`) copia para a pasta do jogo com backup.
-- **C. Teste de mods:** instalar o SkipIntro e os outros mods que compilarem; o `r` abre o jogo e manda os logs.
-- **D. Fechamento:** relatório atualizado.
+- **A. Build no Linux:** `Directory.Build.props` (só fora do Windows) troca os `HintPath` de `Terraria`, `0Harmony` e `Microsoft.Xna.Framework*` por `TerrariaDir` (padrão `/tmp/terraria-in`), adiciona o `WineMono.FNA` e o pacote `Microsoft.NETFramework.ReferenceAssemblies`, e não copia DLLs do jogo nem o Harmony para `build/plugins`. `tools/FnaRefRewriter` (Cecil, só metadados) roda depois de cada build e troca a referência `WineMono.FNA` pelas `Microsoft.Xna.Framework*` 4.0.0.0 que o `Terraria.exe` usa. `scripts/build.sh` espelha o `build.bat`. Resultado: Core + **13 de 13 mods** compilam, 0 erros. **Contra o golden:** não há golden.
+- **B. Deploy:** `scripts/deploy.sh` gera `/tmp/terraria-out` no layout do `deploy.bat` (`--mods` limita os ids) e copia a si mesmo para lá. `/tmp/terraria-out/deploy.sh --install` (como `r`) instala só os mods; `--with-core` também o Core. O que for sobrescrito vai para `TerrariaModder.bak-<data>/`; arquivos iguais são pulados; `config.json`/`config.ini` existentes nunca são sobrescritos.
+- **C. Teste de mods:** SkipIntro instalado pela ponte (nada sobrescrito, Core 0.4.3 mantido). No jogo, F6 mostra o SkipIntro. Log do Core: `Loaded 1 mod(s), 0 dependency error(s), 0 load error(s)`, `Successfully patched Main.DoUpdate`, `Intro splash skipped!`, 0 linhas `ERROR`/`WARN`.
 
-**Pronto quando:** no Terraria 1.4.6, abrindo pelo injetor, F6 abre o menu de mods, o SkipIntro (ou o mod escolhido) carrega e o log do Core não mostra erro de patch. Pendente de teste humano: o usuário confirma em jogo.
+### Desvios e decisões
+
+| Plano ou pedido | Implementado | Motivo |
+|---|---|---|
+| A1: FNA embutido no `Terraria.exe` ou solto na pasta do jogo | Nenhum dos dois: o `Terraria.exe` referencia `Microsoft.Xna.Framework*` e, no Proton, eles vêm do GAC do wine-mono (encaminhadores para `WineMono.FNA`) | Achado por Cecil; o usuário escolheu procurar no prefixo/Proton |
+| Build referencia o XNA/FNA direto | Pós-build com `tools/FnaRefRewriter` | O compilador gravava `WineMono.FNA 26.8`; uma atualização do Proton quebraria os mods. Decisão do usuário |
+| O `r` roda os comandos na sessão dele | Ponte socket `/tmp/r-bridge` (comandos do `r` rodados pelo agente) | Pedido do usuário; instalação confirmada antes |
+| — | Opção `--mods` no `deploy.sh` e cópia do script para `/tmp/terraria-out` | Instalar só o SkipIntro e permitir ao `r` rodar o `--install` |
+
+### Verificação feita
+
+- Sem suíte automatizada. `scripts/build.sh`: Core + 13/13 mods OK; códigos de saída conferidos com Core quebrado (1, aborta), SkipIntro quebrado (1), mod comum quebrado (0) e jogo ausente (1).
+- Todos os DLLs gerados: `I386`, `Net_4_0`, `Terraria 1.4.6.2`, XNA `4.0.0.0`/`842cf8be1de50553`, nenhuma referência a `WineMono.FNA`.
+- `deploy.sh` testado contra uma pasta de jogo falsa: só mods, `--with-core`, backup, reinstalação sem mudanças, config preservada, erros.
+- Crítico cego (Claude Sonnet 5.5): A em 3 rodadas (corrigidos: Harmony em `build/plugins`, mensagem sem causa quando falta o jogo, idioma misto); B em 2 rodadas (corrigidos: `--install` criava `core/config.ini` sem `--with-core`, falta do próximo passo e dos ids válidos nas mensagens).
+- **Menores restantes:** resumo do build conta o SkipIntro entre os 13 mods; a falha de um mod comum não tem aviso no fim; "desfazer" do `--install` não apaga arquivos novos; `--help` cita o caminho do jogo desta máquina.
+- **Observação do teste humano:** a logo da Re-Logic ainda aparece. O SkipIntro só corta a animação quando o carregamento termina (13 s depois do patch neste teste); é o comportamento do mod original. Aceito pelo usuário.
+
+## Próximo passo: M2 (primeiro mod próprio)
+
+Criar um mod do usuário a partir de `templates/`, compilado e instalado com `scripts/build.sh` e `scripts/deploy.sh`. O objetivo e a mecânica do mod ainda não foram definidos: perguntar ao usuário em plan mode e escrever `docs/plano-m2.md`. Ler antes `docs/core-api-reference.md` e `docs/harmony-basics.md`. **Pronto quando:** o mod compila no Linux, aparece no F6 e faz o que o plano definir, sem erro no log (confirmado pelo usuário).
 
 ## Pendências
+
+- Os 12 mods de exemplo além do SkipIntro compilam, mas não foram testados no 1.4.6.
+- `build.bat`/`deploy.bat` (Windows) não foram alterados nem testados com o `Directory.Build.props` (ele só age fora do Windows).
 
 - Avaliar se `docs/progresso.md` e `docs/plano-*.md` devem sair do site MkDocs (`exclude_docs` no `mkdocs.yml`).
 - Acompanhar o upstream (`Inidar1/terraria-modder`). O último push foi em 2026-11-24, o mesmo dia do lançamento do 1.4.6, então o autor pode publicar suporte oficial.

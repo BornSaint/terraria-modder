@@ -1,5 +1,7 @@
 # Plano M1: build no Linux e teste de mods no Terraria 1.4.6 (single-player)
 
+**Estado:** feito em 2026-12-05. Resultado e desvios em [`progresso.md`](progresso.md#m1-build-no-linux-e-teste-de-mods-no-terraria-146).
+
 ## Contexto
 O Core 0.4.3 já carrega sem erro no 1.4.6 pelo injetor (F6 abre o menu, log sem ERROR/WARN, "Loaded 0 mod(s)"). O diagnóstico, o diff de metadados e as correções do plano antigo saem. Falta compilar o Core e os mods no Linux e confirmar que mods carregam. Este plano substitui `docs/plano-m1.md` (primeiro commit, bloco A).
 
