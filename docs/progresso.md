@@ -72,8 +72,8 @@ Este arquivo é o ponto de partida de cada sessão que adapta o TerrariaModder (
 3. **Injetor:** serve como está. O `TerrariaInjector.exe` atual carrega o Core no 1.4.6 (resolvido no diagnóstico de 2026-12-05).
 4. **Mods de exemplo:** só o SkipIntro precisa funcionar. Os outros só tentam compilar.
 5. **Build no Linux:** `Directory.Build.props` novo na raiz, sem alterar os `.csproj` originais. O restore do NuGet pelo nuget.org está liberado.
-7. **Deploy e teste (2026-12-05):** o deploy instala só os mods e mantém o Core 0.4.3 instalado (`--with-core` opcional). No teste, instalar só o SkipIntro.
 6. **Novo escopo do M1 (2026-12-05):** como o Core carrega sem erro, os blocos A (diagnóstico), B (diff de metadados) e C (correções) saem. O M1 passa a ser **build no Linux + teste de mods**: compilar o Core e os mods no Linux, instalar o SkipIntro (e outros mods de exemplo, se compilarem) e confirmar que carregam no 1.4.6. O `plano-m1.md` precisa ser reescrito no plan mode antes de implementar.
+7. **Deploy e teste (2026-12-05):** o deploy instala só os mods e mantém o Core 0.4.3 instalado (`--with-core` opcional). No teste, instalar só o SkipIntro.
 
 ## Próximo passo: M1 (build no Linux e teste de mods no Terraria 1.4.6)
 
