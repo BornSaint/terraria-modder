@@ -13,12 +13,11 @@ No 1.4.6 o F6 não abre o menu de mods. Objetivo: diagnosticar pelo log, corrigi
 ## Pedido ao r (antes do bloco A)
 ```bash
 G=/mnt/transition/SteamLibrary/steamapps/common/Terraria
-P=/mnt/transition/SteamLibrary/steamapps/compatdata/105600/pfx/drive_c/windows/Microsoft.NET/assembly/GAC_32
 mkdir -p /tmp/terraria-in/xna /tmp/terraria-in/logs
 cp "$G/Terraria.exe" "$G"/TerrariaInjector.log /tmp/terraria-in/
 cp -r "$G/TerrariaModder/core/logs/." /tmp/terraria-in/logs/
 cp "$G"/TerrariaModder/core/deps/*.dll /tmp/terraria-in/ 2>/dev/null   # 0Harmony, Mono.Cecil
-find "$P" -name 'Microsoft.Xna.Framework*.dll' -exec cp {} /tmp/terraria-in/xna/ \;
+cp "$G/FNA.dll" /tmp/terraria-in/xna/   # 1.4.6 Windows usa FNA, não XNA
 chmod -R a+rX /tmp/terraria-in
 ```
 (Caminhos de deps/logs serão conferidos com `ls` antes; se algo não existir, o `r` me manda o `ls`.)

@@ -20,6 +20,8 @@ Este arquivo é o ponto de partida de cada sessão que adapta o TerrariaModder (
 - **Prioridade:** baixa. O usuário quer gastar poucos tokens nesta fase.
 - **Sintoma atual:** no Terraria 1.4.6, F6 não abre o menu de mods. A Steam não oferece mais a 1.4.5 em "Versões do jogo e betas". A causa ainda não foi confirmada pelo log (`TerrariaInjector.log` e `TerrariaModder/core/logs/`).
 - **Achado (2026-12-05):** a pasta do jogo tem a versão **nativa para Linux** (`Terraria.bin.x86_64`, `FNA.dll`, sem XNA) e não há `TerrariaInjector.log` nem `core/logs/`. Ou seja, o Proton deixou de ser forçado e o injetor nunca rodou nessa instalação: com a versão nativa, `%command%` não contém `Terraria.exe` e a opção de inicialização não troca nada. O F6 funcionava antes, via Proton. **Decisão do usuário:** voltar ao Proton forçado (não portar para FNA). O `Terraria.exe` copiado antes para `/tmp/terraria-in` é o da versão nativa e precisa ser trocado pelo da versão Windows.
+- **Jogo abrindo pelo Proton (2026-12-05), sem injetor.** Três problemas resolvidos, em ordem: (1) o prefixo no NTFS (`/mnt/transition` é `fuseblk`, ntfs-3g) foi trocado por um prefixo na home do `r`; (2) faltava o driver OpenGL de 32 bits da NVIDIA (`lib32-nvidia-utils`), e o `Terraria.exe` Windows é 32 bits (`NoSuitableGraphicsDeviceException: Invalid window`); (3) o Proton 8.0 não ligava o jogo ao cliente Steam de 64 bits ("Please launch the game from your Steam client"); com o **Proton Experimental** funcionou.
+- **A versão Windows da 1.4.6 usa FNA, não XNA** (o log mostra `SDL2_FNAPlatform`). O build deve referenciar o `FNA.dll` da pasta do jogo, não o XNA do GAC.
 
 ## Regras do projeto
 
@@ -48,14 +50,16 @@ Este arquivo é o ponto de partida de cada sessão que adapta o TerrariaModder (
 ## Ambiente
 
 - Máquina: Artix Linux, usuário `t` **sem sudo**. Os comandos de root e os do usuário `r` rodam na sessão do `r`, nunca com `su - r`.
-- **O jogo está em `/mnt/transition/SteamLibrary/steamapps/common/Terraria`**, sem permissão de leitura para `t`. O prefixo do Proton deve estar em `/mnt/transition/SteamLibrary/steamapps/compatdata/105600/pfx`.
+- **O jogo está em `/mnt/transition/SteamLibrary/steamapps/common/Terraria`**, sem permissão de leitura para `t`. O prefixo do Proton fica em `/home/r/proton-pfx/105600` (fora do NTFS), definido nas opções de inicialização. Proton: **Experimental**.
 - **Ponte com o `r`:** o `r` copia os arquivos do jogo para `/tmp/terraria-in` (o `t` só lê). O `t` gera o build em `/tmp/terraria-out` e o `r` roda `scripts/deploy.sh --install`. Não mexer em outros diretórios pelo `socat` sem permissão explícita do usuário.
 - .NET SDK 8.0.133 instalado (`/usr/bin/dotnet`). Não há `mono` nem `ilspycmd`.
 - O Terraria roda pelo Proton forçado, com estas opções de inicialização na Steam para abrir o injetor:
 
   ```
-  bash -c 'exec "${@/Terraria.exe/TerrariaInjector.exe}"' -- %command%
+  STEAM_COMPAT_DATA_PATH=$HOME/proton-pfx/105600 PROTON_LOG=1 bash -c 'exec "${@/Terraria.exe/TerrariaInjector.exe}"' -- %command% > $HOME/terraria-stderr.log 2>&1
   ```
+
+  O log do Proton sai em `/home/r/steam-105600.log`.
 
 - Testes: o repositório não tem suíte automatizada. A verificação é o build do Core e dos mods com `dotnet build`, mais o teste humano no jogo.
 - Teste humano (o agente não faz): o usuário abre o jogo, aperta F6 e manda os logs.
