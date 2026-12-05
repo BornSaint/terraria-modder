@@ -1,6 +1,6 @@
 # Plano M2: mod OldManSpawn (jogador começa ao lado do Old Man)
 
-**Estado:** aprovado em 2026-12-05; a implementar em sessão nova.
+**Estado:** feito em 2026-12-05 (ver `docs/progresso.md`).
 
 ## Contexto
 O M1 deixou build e deploy funcionando no Linux (Core 0.4.3, Terraria 1.4.6, Proton). O M2 é o primeiro mod próprio, para teste: ao entrar no mundo, o jogador aparece ao lado do NPC Old Man (`NPCID.OldMan`, tipo 37, na entrada da Dungeon antes do Skeletron).

@@ -5,7 +5,7 @@ Este arquivo é o ponto de partida de cada sessão que adapta o TerrariaModder (
 ## Como usar este arquivo (instruções para o próximo agente)
 
 1. Leia este arquivo inteiro. Depois leia `CONTRIBUTING.md`, `docs/core-api-reference.md` e `docs/harmony-basics.md`.
-2. O M1 está feito (2026-12-05). O próximo é o M2 (mod OldManSpawn), com plano aprovado em [`plano-m2.md`](plano-m2.md).
+2. O M1 e o M2 estão feitos (2026-12-05). O próximo marco ainda não foi definido: pergunte ao usuário.
 3. Implemente **só o próximo marco** da tabela abaixo, na ordem núcleo (ferramenta de diff e Core) → integração (build e deploy) → mods de exemplo.
 4. Salve o plano da sessão em `docs/plano-mN.md`.
 5. Ao fechar o marco, siga a seção 4 do `WORK_TEMPLATE.md` e encerre a sessão.
@@ -29,7 +29,7 @@ Este arquivo é o ponto de partida de cada sessão que adapta o TerrariaModder (
 - **Sem decompilação completa do jogo.** Os filtros de segurança podem bloquear isso. Use só metadados: liste tipos, métodos, campos e assinaturas por `System.Reflection` ou `Mono.Cecil` (o Cecil já vem em `core/deps`). Se precisar do corpo de um método, peça ao usuário que abra o ILSpy e cole **só aquele método**. Se algo for bloqueado, pare e avise o usuário. Não tente contornar.
 - **Não versionar arquivos do jogo.** `Terraria.exe` e as DLLs do XNA nunca entram no git.
 - **Valores de ajuste em dados:** nomes de métodos-alvo, IDs (ex.: `MessageID.Count`, o valor 6145 em `AssetSystem.cs`) e versões ficam em arquivo de dados quando mudarem entre versões, não fixos no código.
-- **Commits:** em português, para `origin main` do fork, terminando com "(M1, bloco X)".
+- **Commits:** em português, para `origin main` do fork, terminando com "(MN, bloco X)".
 
 ## Fatos do repositório (levantados em 2026-12-05)
 
@@ -47,7 +47,8 @@ Este arquivo é o ponto de partida de cada sessão que adapta o TerrariaModder (
 | Marco | Estado | Sessão |
 |---|---|---|
 | M1: build no Linux e teste de mods no Terraria 1.4.6 (single-player) | **feito** (2026-12-05, [`plano-m1.md`](plano-m1.md)) | 2026-12-05 |
-| **M2: mod OldManSpawn (jogador começa ao lado do Old Man)** | próximo ([`plano-m2.md`](plano-m2.md), aprovado em 2026-12-05) | — |
+| M2: mod OldManSpawn (jogador começa ao lado do Old Man) | **feito** (2026-12-05, [`plano-m2.md`](plano-m2.md)) | 2026-12-05 |
+| **M3: a definir** | próximo | — |
 
 ## Ambiente
 
@@ -66,8 +67,8 @@ Este arquivo é o ponto de partida de cada sessão que adapta o TerrariaModder (
 - Testes: o repositório não tem suíte automatizada. A verificação é o build (cerca de 1 min) mais o teste humano no jogo:
 
   ```bash
-  scripts/build.sh                       # Core + 13 mods; sai com 1 só se o Core ou o SkipIntro falharem
-  scripts/deploy.sh --mods skip-intro    # gera /tmp/terraria-out (sem --mods: todos)
+  scripts/build.sh                       # Core + 14 mods; sai com 1 só se o Core ou o SkipIntro falharem
+  scripts/deploy.sh --mods skip-intro,old-man-spawn   # ids separados por vírgula; gera /tmp/terraria-out (sem --mods: todos)
   /tmp/terraria-out/deploy.sh --install  # como r; --with-core instala também o Core
   ```
 
@@ -111,12 +112,36 @@ Plano em [`plano-m1.md`](plano-m1.md). Commits `029ce5b` (A), `6da28dd` (B) e o 
 - **Menores restantes:** resumo do build conta o SkipIntro entre os 13 mods; a falha de um mod comum não tem aviso no fim; "desfazer" do `--install` não apaga arquivos novos; `--help` cita o caminho do jogo desta máquina.
 - **Observação do teste humano:** a logo da Re-Logic ainda aparece. O SkipIntro só corta a animação quando o carregamento termina (13 s depois do patch neste teste); é o comportamento do mod original. Aceito pelo usuário.
 
-## Próximo passo: M2 (mod OldManSpawn)
+## M2: mod OldManSpawn
 
-Mod de teste `old-man-spawn` (`src/OldManSpawn`, a partir de `templates/`): ao entrar no mundo, o jogador é levado para o lado do Old Man; sem Old Man, para a entrada da Dungeon; liga/desliga no F6. Plano aprovado em [`plano-m2.md`](plano-m2.md) (2026-12-05). Ler antes `docs/core-api-reference.md` e `docs/harmony-basics.md`. **Pronto quando:** o mod compila no Linux, aparece no F6 e faz o que o plano definir, sem erro no log (confirmado pelo usuário).
+Plano em [`plano-m2.md`](plano-m2.md). Commits `542660c` (A) e o deste relatório (C). O bloco B (build, deploy e teste) não gerou arquivos. Subagents: worker-hydrogen no **gemini-4-neon-medium via agy** para implementar o mod e corrigir o README; crítico cego (skill `critico-cego`, **gemini-4-neon-medium via agy**) em 2 rodadas no bloco A.
+
+- **A. Mod:** `src/OldManSpawn/{OldManSpawn.csproj, manifest.json, Mod.cs, README.md}`. Config `OldManSpawnConfig` em `Mod.cs`: `Enabled` (padrão `true`) e `DistanceTiles` (`Range(1, 10)`, padrão 2). `GameEvents.OnWorldLoad` arma o teleporte; `OnWorldUnload`/`OnReturnToMenu` desarmam; o teleporte roda em `FrameEvents.OnPostUpdate` só em single-player. Alvo: Old Man (`NPCID.OldMan`); fallback: entrada da Dungeon; sem Dungeon, só loga. **Contra o golden:** não há golden.
+- **B. Build, deploy e teste:** build com Core + **14 de 14 mods**, 0 erros e 0 avisos no `OldManSpawn.log`. Deploy de `skip-intro,old-man-spawn` e `--install` pela ponte (Core 0.4.3 mantido). Log do Core: `Loaded 2 mod(s), 0 dependency error(s), 0 load error(s)`, `[old-man-spawn] Teleported next to Old Man at (701, 231)`, `Config changed: Enabled=False`, 0 linhas `ERROR`/`WARN`.
+
+### Desvios e decisões
+
+| Plano ou pedido | Implementado | Motivo |
+|---|---|---|
+| Log `[old-man-spawn] Teleported ...` | A mensagem não repete o prefixo | O `ModLogger` do Core já prefixa `[old-man-spawn]` |
+| `scripts/deploy.sh --mods skip-intro old-man-spawn` | `--mods skip-intro,old-man-spawn` | O script só aceita ids separados por vírgula |
+| Subagent padrão do worker-hydrogen (hydrogen-high) | gemini-4-neon-medium | Pedido do usuário |
+
+### Verificação feita
+
+- Sem suíte automatizada. `scripts/build.sh`: Core + 14/14 mods OK.
+- Teste humano (usuário, 2026-12-05): (1) ao entrar no mundo, apareceu ao lado do Old Man; (2) ao morrer, renasceu no spawn normal (ao lado do Guia); (3) com o mod desligado no F6, reentrou no spawn normal. O item (4), mundo com Skeletron derrotado, não foi testado.
+- Crítico cego (gemini-4-neon-medium): A em 2 rodadas (corrigido: o README não dizia que, sem Dungeon, o mod não faz nada).
+- **Menores restantes:** `DistanceTiles` sempre põe o jogador à direita do Old Man, sem conferir se ali há bloco sólido.
+- **Pendente:** teste (4), fallback da Dungeon com Skeletron derrotado.
+
+## Próximo passo: M3 (a definir)
+
+O usuário ainda não definiu o M3. Na próxima sessão, pergunte o objetivo e escreva `docs/plano-m3.md` no plan mode.
 
 ## Pendências
 
+- Teste do fallback do OldManSpawn (entrada da Dungeon) num mundo com Skeletron derrotado (M2, item 4).
 - Os 12 mods de exemplo além do SkipIntro compilam, mas não foram testados no 1.4.6.
 - `build.bat`/`deploy.bat` (Windows) não foram alterados nem testados com o `Directory.Build.props` (ele só age fora do Windows).
 
