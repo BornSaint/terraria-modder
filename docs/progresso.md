@@ -1,0 +1,84 @@
+# Progresso do fork TerrariaModder para Terraria 1.4.6 (relatório de passagem)
+
+Este arquivo é o ponto de partida de cada sessão que adapta o TerrariaModder (fork `BornSaint/terraria-modder` do original `Inidar1/terraria-modder`, licença MIT) para o Terraria 1.4.6. **Cada marco é feito numa sessão separada.** O fluxo está em `~/.claude/skills/WORK_TEMPLATE.md`.
+
+## Como usar este arquivo (instruções para o próximo agente)
+
+1. Leia este arquivo inteiro. Depois leia `CONTRIBUTING.md`, `docs/core-api-reference.md` e `docs/harmony-basics.md`.
+2. Entre no plan mode e resolva as "Decisões em aberto" abaixo com `AskUserQuestion` antes de escrever o plano.
+3. Implemente **só o próximo marco** da tabela abaixo, na ordem núcleo (ferramenta de diff e Core) → integração (build e deploy) → mods de exemplo.
+4. Salve o plano da sessão em `docs/plano-m1.md`.
+5. Ao fechar o marco, siga a seção 4 do `WORK_TEMPLATE.md` e encerre a sessão.
+
+## Contexto e decisões do usuário (sessão de 2026-12-05)
+
+- **Objetivo:** criar mods próprios sem depender de o autor original atualizar o TerrariaModder a cada versão do Terraria.
+- **Escolha:** usar um fork do TerrariaModder adaptado, não escrever um carregador do zero (estimativa: fork em cerca de 1 sessão contra 4 a 6 sessões para um carregador compatível escrito do zero).
+- **Plataforma:** só Windows, rodando no Linux pelo Proton (Steam). Não há suporte ao Terraria nativo para Linux.
+- **Compatibilidade:** carregar mods feitos para o TerrariaModder (mesmo `manifest.json`, `ModBase` e `IModLifecycle`).
+- **Multiplayer:** só single-player. Código de rede e de servidor dedicado (`src/Core/Net`, `src/Core/Server`) só precisa compilar e não quebrar o jogo solo.
+- **Prioridade:** baixa. O usuário quer gastar poucos tokens nesta fase.
+- **Sintoma atual:** no Terraria 1.4.6, F6 não abre o menu de mods. A Steam não oferece mais a 1.4.5 em "Versões do jogo e betas". A causa ainda não foi confirmada pelo log (`TerrariaInjector.log` e `TerrariaModder/core/logs/`).
+
+## Regras do projeto
+
+- **Sem decompilação completa do jogo.** Os filtros de segurança podem bloquear isso. Use só metadados: liste tipos, métodos, campos e assinaturas por `System.Reflection` ou `Mono.Cecil` (o Cecil já vem em `core/deps`). Se precisar do corpo de um método, peça ao usuário que abra o ILSpy e cole **só aquele método**. Se algo for bloqueado, pare e avise o usuário. Não tente contornar.
+- **Não versionar arquivos do jogo.** `Terraria.exe` e as DLLs do XNA nunca entram no git.
+- **Valores de ajuste em dados:** nomes de métodos-alvo, IDs (ex.: `MessageID.Count`, o valor 6145 em `AssetSystem.cs`) e versões ficam em arquivo de dados quando mudarem entre versões, não fixos no código.
+- **Commits:** em português, para `origin main` do fork, terminando com "(M1, bloco X)".
+
+## Fatos do repositório (levantados em 2026-12-05)
+
+- HEAD do fork: `7bb5d05` "chore: bump Core version to `0.4.3`". O Vault publicado está na versão 0.4.4.
+- Core: `src/Core`, 125 arquivos `.cs`, `net48`. Referencia `..\..\Terraria\Terraria.exe` e o XNA por caminhos absolutos do GAC do Windows (`C:\Windows\Microsoft.NET\assembly\GAC_32\...`). No Linux, esses caminhos precisam ser sobrescritos.
+- **O injetor não está no repositório.** `TerrariaInjector.exe` vem de `ConfuzzedCat/TerrariaInjector` e é distribuído com as releases. Se ele quebrar no 1.4.6, o fork precisa incluí-lo ou substituí-lo.
+- Pontos com dependência explícita da 1.4.5.8: `src/Core/Server/DedServProxy.cs` (`Main.item` como `WorldItem[]`, sobrecarga de `Item.NewItem`), `src/Core/Assets/AssetSystem.cs:308` (valor 6145 fixo), `src/Core/Net/PacketIds.cs` (`MessageID.Count = 162`).
+- Arquivos do Core com mais alvos de reflexão e Harmony: `Events/EventPatches.cs`, `Server/DedServProxy.cs`, `UI/UIRenderer.cs`, `Net/NetSync.cs`, `Assets/SetDefaultsPatch.cs`, `Assets/DrawPatches.cs`. O menu F6 depende de `UI/` e `Input/`.
+- Mods de exemplo em `src/`: AdminPanel, AutoBuffs, BiomeSpread, DebugTools, FpsUnlocked, ItemSpawner, PetChests, QuickKeys, Randomizer, SeedLab, SkipIntro, StorageHub, WhipStacking.
+- `build.bat`, `setup.bat` e `deploy.bat` só funcionam no Windows. `mod-manager/` (o Vault) é `net8.0` WinExe e fica fora do escopo.
+- `docs/` é o site MkDocs do projeto (`mkdocs.yml`). Os arquivos de progresso e de plano ficam nessa pasta e podem aparecer no site se o fork publicá-lo.
+
+## Estado dos marcos
+
+| Marco | Estado | Sessão |
+|---|---|---|
+| **M1: Core e injetor rodando no Terraria 1.4.6 (single-player)** | próximo | — |
+
+## Ambiente
+
+- Máquina: Artix Linux, usuário `t` **sem sudo**. Os comandos de root e os do usuário `r` rodam na sessão do `r`, nunca com `su - r`.
+- **O jogo está na home do usuário `r`** (`/home/r/.local/share/Steam/steamapps/common/Terraria`, sem permissão de leitura para `t`). O prefixo do Proton deve estar em `/home/r/.local/share/Steam/steamapps/compatdata/105600/pfx`.
+- .NET SDK 8.0.133 instalado (`/usr/bin/dotnet`). Não há `mono` nem `ilspycmd`.
+- O Terraria roda pelo Proton forçado, com estas opções de inicialização na Steam para abrir o injetor:
+
+  ```
+  bash -c 'exec "${@/Terraria.exe/TerrariaInjector.exe}"' -- %command%
+  ```
+
+- Testes: o repositório não tem suíte automatizada. A verificação é o build do Core e dos mods com `dotnet build`, mais o teste humano no jogo.
+- Teste humano (o agente não faz): o usuário abre o jogo, aperta F6 e manda os logs.
+
+## Decisões em aberto (perguntar no início do M1)
+
+1. **Arquivos do jogo para o `t`:** como o `t` acessa `Terraria.exe` (1.4.6) e as DLLs do XNA do prefixo do Proton? Por exemplo, o `r` copia esses arquivos para uma pasta legível pelo `t`, ou o trabalho roda na sessão do `r`.
+2. **Referência 1.4.5.8:** para o diff de metadados, há uma cópia do `Terraria.exe` 1.4.5.8? Se não houver, o diff fica entre os alvos que o Core procura e o 1.4.6.
+3. **Injetor:** depois de ver o `TerrariaInjector.log`, decidir se o injetor atual serve no 1.4.6 ou se o fork precisa incluir o código dele.
+4. **Mods de exemplo:** quais dos 13 mods em `src/` precisam funcionar no M1 (sugestão: só SkipIntro, como teste de fumaça).
+5. **Build no Linux:** compilar `net48` com o .NET SDK 8 mais o pacote `Microsoft.NETFramework.ReferenceAssemblies`, sobrescrevendo os caminhos do XNA (ex.: `Directory.Build.props` ou uma propriedade MSBuild). Confirmar com o usuário antes de mudar os `.csproj` do original.
+
+## Próximo passo: M1 (Core e injetor rodando no Terraria 1.4.6)
+
+Escopo proposto, a confirmar no plan mode:
+
+- **A. Diagnóstico:** ler `TerrariaInjector.log` e o log de sessão mais novo do Core no 1.4.6. Anotar o primeiro erro.
+- **B. Diff de metadados:** uma ferramenta CLI pequena (C#, `net48` ou `net8.0` com Cecil) que recebe o `Terraria.exe` e a lista de alvos de reflexão e Harmony do Core e mostra quais tipos, métodos e campos sumiram ou mudaram de assinatura. Ela fica numa pasta própria do repositório, com README.
+- **C. Correções no Core:** ajustar os alvos quebrados e mover os valores dependentes de versão para dados.
+- **D. Build no Linux:** `dotnet build` do Core e do mod de teste funcionando nesta máquina. Script de deploy para a pasta do jogo.
+- **E. Fechamento:** relatório atualizado.
+
+**Pronto quando:** no Terraria 1.4.6, abrindo pelo injetor, F6 abre o menu de mods, o SkipIntro (ou o mod escolhido) carrega e o log do Core não mostra erro de patch. Pendente de teste humano: o usuário confirma em jogo.
+
+## Pendências
+
+- Avaliar se `docs/progresso.md` e `docs/plano-*.md` devem sair do site MkDocs (`exclude_docs` no `mkdocs.yml`).
+- Acompanhar o upstream (`Inidar1/terraria-modder`). O último push foi em 2026-11-24, o mesmo dia do lançamento do 1.4.6, então o autor pode publicar suporte oficial.
