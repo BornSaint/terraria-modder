@@ -164,7 +164,7 @@ O usuário ainda não definiu o M3. Na próxima sessão, pergunte o objetivo e e
 
 - Teste do fallback do OldManSpawn (entrada da Dungeon) num mundo com Skeletron derrotado (M2, item 4).
 - Mods de exemplo: multiplayer, melhorias de capacidade do Mysterious Chest e os demais módulos do Randomizer e do SeedLab não foram testados no 1.4.6.
-- SeedLab: `seed-lab.reset` não reverte as mudanças (defeito do mod original).
+- SeedLab: `seed-lab.reset` não reverte as mudanças (defeito do mod original). Correção numa sessão nova (decisão do usuário, 2026-12-05). Análise: `CmdReset` (`src/SeedLab/Patches/WorldCreatePatches.cs:169`) chama `InitFromWorldFlags` sem antes restaurar as flags originais (o `OnWorldUnload` faz `Reset()` antes; o comando não), então captura como "original" o que o SeedLab ligou; depois o `LoadState()` recarrega as escolhas salvas e o `SaveState()` grava de novo. A correção precisa restaurar `_worldOriginalFlags` antes de ler e não recarregar o estado salvo. Teste: `seed-lab.toggle endless_halloween`, `seed-lab.reset`, conferir `Main.forceHalloweenForever` pela API do DebugTools.
 - Nomes de teclas no F6 seguem o layout americano; avaliar exibir o nome do layout real (baixa prioridade).
 - `build.bat`/`deploy.bat` (Windows) não foram alterados nem testados com o `Directory.Build.props` (ele só age fora do Windows).
 
