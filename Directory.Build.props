@@ -1,0 +1,61 @@
+<Project>
+  <!--
+    Build no Linux (Terraria Windows rodando pelo Proton).
+    Os .csproj apontam para caminhos do Windows (..\..\Terraria e o GAC do XNA).
+    Fora do Windows, este arquivo troca esses HintPath pelos caminhos abaixo.
+    Sobrescreva com: dotnet build -p:TerrariaDir=/outro/caminho
+  -->
+  <PropertyGroup Condition="'$(OS)' != 'Windows_NT'">
+    <TerrariaDir Condition="'$(TerrariaDir)' == ''">/tmp/terraria-in</TerrariaDir>
+    <TerrariaExePath Condition="'$(TerrariaExePath)' == ''">$(TerrariaDir)/Terraria.exe</TerrariaExePath>
+    <HarmonyDllPath Condition="'$(HarmonyDllPath)' == ''">$(TerrariaDir)/0Harmony.dll</HarmonyDllPath>
+    <!-- Microsoft.Xna.Framework*.dll do wine-mono (Proton) são só encaminhadores de tipo para o FNA. -->
+    <XnaDir Condition="'$(XnaDir)' == ''">$(TerrariaDir)/xna</XnaDir>
+    <XnaNamePrefix>Microsoft.Xna.Framework</XnaNamePrefix>
+    <FnaAssemblyName Condition="'$(FnaAssemblyName)' == ''">WineMono.FNA</FnaAssemblyName>
+    <!-- Ferramenta que troca a referência ao FNA pelas Microsoft.Xna.Framework* (scripts/build.sh a compila primeiro). -->
+    <FnaRefRewriterDll>$(MSBuildThisFileDirectory)build/tools/FnaRefRewriter/FnaRefRewriter.dll</FnaRefRewriterDll>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(OS)' != 'Windows_NT' And '$(TargetFramework)' == 'net48'">
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
+
+  <Target Name="TerrariaModderLinuxReferences" BeforeTargets="ResolveAssemblyReferences" Condition="'$(OS)' != 'Windows_NT'">
+    <ItemGroup>
+      <Reference>
+        <_TmShortName>$([System.String]::Copy('%(Identity)').Split(',')[0].Trim())</_TmShortName>
+      </Reference>
+      <Reference Condition="'%(_TmShortName)' == 'Terraria'">
+        <HintPath>$(TerrariaExePath)</HintPath>
+        <Private>false</Private>
+      </Reference>
+      <Reference Condition="'%(_TmShortName)' == '0Harmony'">
+        <HintPath>$(HarmonyDllPath)</HintPath>
+        <Private>false</Private>
+      </Reference>
+      <Reference Condition="$([System.String]::Copy('%(_TmShortName)').StartsWith('$(XnaNamePrefix)'))">
+        <HintPath>$(XnaDir)/%(_TmShortName).dll</HintPath>
+        <Private>false</Private>
+      </Reference>
+      <_TmXnaRefs Include="@(Reference)" Condition="$([System.String]::Copy('%(_TmShortName)').StartsWith('$(XnaNamePrefix)'))" />
+      <!-- O compilador precisa do assembly de destino dos encaminhadores. -->
+      <Reference Include="$(FnaAssemblyName)" Condition="'@(_TmXnaRefs)' != ''">
+        <HintPath>$(XnaDir)/$(FnaAssemblyName).dll</HintPath>
+        <Private>false</Private>
+      </Reference>
+    </ItemGroup>
+  </Target>
+
+  <!-- O Lib.Harmony do Core chega aos mods por transitividade; o Harmony fica só em build/core. -->
+  <Target Name="TerrariaModderSkipHarmonyCopy" AfterTargets="ResolveAssemblyReferences" Condition="'$(OS)' != 'Windows_NT' And '$(MSBuildProjectName)' != 'TerrariaModder.Core'">
+    <ItemGroup>
+      <ReferenceCopyLocalPaths Remove="@(ReferenceCopyLocalPaths)" Condition="'%(Filename)' == '0Harmony'" />
+    </ItemGroup>
+  </Target>
+
+  <Target Name="TerrariaModderRewriteFnaReference" AfterTargets="CopyFilesToOutputDirectory" Condition="'$(OS)' != 'Windows_NT' And '@(_TmXnaRefs)' != ''">
+    <Error Condition="!Exists('$(FnaRefRewriterDll)')" Text="Falta $(FnaRefRewriterDll). Rode scripts/build.sh (ele compila tools/FnaRefRewriter primeiro)." />
+    <Exec Command="dotnet &quot;$(FnaRefRewriterDll)&quot; &quot;$(XnaDir)&quot; &quot;$(FnaAssemblyName)&quot; &quot;$(TargetPath)&quot;" />
+  </Target>
+</Project>
