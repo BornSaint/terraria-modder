@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using System.Text;
+using System.Text.RegularExpressions;
 using Terraria;
 using Terraria.DataStructures;
 using Terraria.ID;
@@ -138,6 +141,10 @@ namespace ItemSpawner
             {
                 int itemCount = ItemID.Count;
                 int errorCount = 0;
+                if (_englishNames.Count == 0)
+                    _englishNames = LoadEnglishItemNames();
+                _allItems = new List<ItemEntry>();
+                _catalogCulture = CurrentCultureName();
 
                 var seenTypes = new HashSet<int>();
                 for (int i = 1; i < itemCount; i++)
@@ -154,12 +161,114 @@ namespace ItemSpawner
                 _registeredItemsInCatalog = registeredItemsInCatalog;
                 _allItems = _allItems.OrderBy(i => i.Name).ToList();
                 _filteredItems = new List<ItemEntry>(_allItems);
-                _log.Info($"Item catalog built with {_allItems.Count} items");
+                _log.Info($"Item catalog built with {_allItems.Count} items, language {_catalogCulture} ({_englishNames.Count} English names for search)");
             }
             catch (Exception ex)
             {
                 _log.Error($"Failed to build item catalog: {ex.Message}");
             }
+        }
+
+        private const string EnglishItemsResource = "Terraria.Localization.Content.en-US.Items.json";
+        private static readonly Regex JsonPair = new Regex("\"(\\w+)\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"", RegexOptions.Compiled);
+        private static readonly Regex ItemNameRef = new Regex("\\{\\$ItemName\\.(\\w+)\\}", RegexOptions.Compiled);
+        private Dictionary<string, string> _englishNames = new Dictionary<string, string>();
+
+        /// <summary>
+        /// Reads the "ItemName" section of the en-US localization embedded in Terraria.exe,
+        /// so search also matches English names whatever the game language is.
+        /// </summary>
+        private Dictionary<string, string> LoadEnglishItemNames()
+        {
+            var names = new Dictionary<string, string>();
+            try
+            {
+                string json;
+                using (var stream = typeof(Main).Assembly.GetManifestResourceStream(EnglishItemsResource))
+                {
+                    if (stream == null)
+                    {
+                        _log.Warn($"English item names not found ({EnglishItemsResource}); search uses only the game language");
+                        return names;
+                    }
+                    using (var reader = new StreamReader(stream, Encoding.UTF8))
+                        json = reader.ReadToEnd();
+                }
+
+                string section = ExtractObject(json, "\"ItemName\"");
+                if (section == null)
+                {
+                    _log.Warn("English item names: ItemName section not found; search uses only the game language");
+                    return names;
+                }
+
+                foreach (Match m in JsonPair.Matches(section))
+                    names[m.Groups[1].Value] = Regex.Unescape(m.Groups[2].Value);
+
+                // Resolve simple references such as "{$ItemName.Other}"
+                foreach (var key in names.Keys.ToList())
+                {
+                    string value = names[key];
+                    if (value.IndexOf("{$", StringComparison.Ordinal) < 0) continue;
+                    value = ItemNameRef.Replace(value, r => names.TryGetValue(r.Groups[1].Value, out var v) ? v : r.Value);
+                    names[key] = value.IndexOf("{$", StringComparison.Ordinal) < 0 ? value : null;
+                }
+            }
+            catch (Exception ex)
+            {
+                _log.Warn($"Failed to load English item names: {ex.Message}");
+                names.Clear();
+            }
+            return names;
+        }
+
+        /// <summary>Returns the JSON object that follows the given key, braces included, or null.</summary>
+        private static string ExtractObject(string json, string key)
+        {
+            int k = json.IndexOf(key, StringComparison.Ordinal);
+            if (k < 0) return null;
+            int start = json.IndexOf('{', k + key.Length);
+            if (start < 0) return null;
+            int depth = 0;
+            bool inString = false;
+            for (int i = start; i < json.Length; i++)
+            {
+                char c = json[i];
+                if (inString)
+                {
+                    if (c == '\\') i++;
+                    else if (c == '"') inString = false;
+                }
+                else if (c == '"') inString = true;
+                else if (c == '{') depth++;
+                else if (c == '}' && --depth == 0) return json.Substring(start, i - start + 1);
+            }
+            return null;
+        }
+
+        private string _catalogCulture;
+
+        private static string CurrentCultureName()
+        {
+            try { return Terraria.Localization.Language.ActiveCulture?.Name; }
+            catch { return null; }
+        }
+
+        /// <summary>True when the game language changed since the catalog was built (names are cached per language).</summary>
+        private bool CatalogCultureChanged()
+        {
+            string current = CurrentCultureName();
+            return current != null && current != _catalogCulture;
+        }
+
+        private string GetEnglishName(int itemType)
+        {
+            if (itemType <= 0 || itemType >= ItemID.Count) return null;
+            // ContentSamples avoids ItemID.Search, whose IdDictionary type lives in ReLogic (not referenced)
+            if (!ContentSamples.ItemPersistentIdsByNetIds.TryGetValue(itemType, out var internalName)) return null;
+            if (internalName != null && _englishNames.TryGetValue(internalName, out var english) && !string.IsNullOrWhiteSpace(english))
+                return english;
+            return null;
         }
 
         private bool TryAddCatalogItem(int itemType, HashSet<int> seenTypes, ref int errorCount)
@@ -171,7 +280,7 @@ namespace ItemSpawner
                 item.SetDefaults(itemType);
                 string name = item.Name ?? "";
                 if (!string.IsNullOrWhiteSpace(name))
-                    _allItems.Add(new ItemEntry { Id = itemType, Name = name, MaxStack = item.maxStack });
+                    _allItems.Add(new ItemEntry { Id = itemType, Name = name, EnglishName = GetEnglishName(itemType), MaxStack = item.maxStack });
                 return !string.IsNullOrWhiteSpace(name);
             }
             catch
@@ -189,7 +298,7 @@ namespace ItemSpawner
             {
                 _searchInput.Clear();
                 _scroll.ResetScroll();
-                if (_allItems.Count == 0) BuildItemCatalog();
+                if (_allItems.Count == 0 || CatalogCultureChanged()) BuildItemCatalog();
                 FilterItems();
                 _panel.Open();
                 UIRenderer.OpenInventory();
@@ -227,7 +336,8 @@ namespace ItemSpawner
                 bool isIdSearch = int.TryParse(search, out int searchId);
                 foreach (var item in _allItems)
                 {
-                    if ((isIdSearch && item.Id == searchId) || item.Name.ToLower().Contains(lower))
+                    if ((isIdSearch && item.Id == searchId) || item.Name.ToLower().Contains(lower)
+                        || (item.EnglishName != null && item.EnglishName.ToLower().Contains(lower)))
                         _filteredItems.Add(item);
                 }
             }
@@ -511,7 +621,7 @@ namespace ItemSpawner
 
         public void OnWorldLoad()
         {
-            if (_allItems.Count == 0)
+            if (_allItems.Count == 0 || CatalogCultureChanged())
                 BuildItemCatalog();
         }
 
@@ -538,6 +648,7 @@ namespace ItemSpawner
         {
             public int Id;
             public string Name;
+            public string EnglishName; // null when unknown; searched in addition to Name
             public int MaxStack;
         }
     }
