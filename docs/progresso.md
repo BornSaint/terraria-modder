@@ -69,19 +69,19 @@ Este arquivo é o ponto de partida de cada sessão que adapta o TerrariaModder (
 
 1. **Arquivos do jogo:** o `r` copia para `/tmp/terraria-in` (comando no plano). O deploy é feito pelo `r` a partir de `/tmp/terraria-out`.
 2. **Referência 1.4.5.8:** não há. O diff compara os alvos que o Core procura com o 1.4.6.
-3. **Injetor:** ainda em aberto. Decidir no bloco A, depois de ler o `TerrariaInjector.log`. Se ele não servir, parar e perguntar.
+3. **Injetor:** serve como está. O `TerrariaInjector.exe` atual carrega o Core no 1.4.6 (resolvido no diagnóstico de 2026-12-05).
 4. **Mods de exemplo:** só o SkipIntro precisa funcionar. Os outros só tentam compilar.
 5. **Build no Linux:** `Directory.Build.props` novo na raiz, sem alterar os `.csproj` originais. O restore do NuGet pelo nuget.org está liberado.
+6. **Novo escopo do M1 (2026-12-05):** como o Core carrega sem erro, os blocos A (diagnóstico), B (diff de metadados) e C (correções) saem. O M1 passa a ser **build no Linux + teste de mods**: compilar o Core e os mods no Linux, instalar o SkipIntro (e outros mods de exemplo, se compilarem) e confirmar que carregam no 1.4.6. O `plano-m1.md` precisa ser reescrito no plan mode antes de implementar.
 
-## Próximo passo: M1 (Core e injetor rodando no Terraria 1.4.6)
+## Próximo passo: M1 (build no Linux e teste de mods no Terraria 1.4.6)
 
-Escopo proposto, a confirmar no plan mode:
+O diagnóstico já foi feito fora do plano: o Core 0.4.3 carrega sem erro no 1.4.6 (ver "Achado" e "F6 abre o menu" no topo). Escopo novo, a reescrever em `plano-m1.md` no plan mode:
 
-- **A. Diagnóstico:** ler `TerrariaInjector.log` e o log de sessão mais novo do Core no 1.4.6. Anotar o primeiro erro.
-- **B. Diff de metadados:** uma ferramenta CLI pequena (C#, `net48` ou `net8.0` com Cecil) que recebe o `Terraria.exe` e a lista de alvos de reflexão e Harmony do Core e mostra quais tipos, métodos e campos sumiram ou mudaram de assinatura. Ela fica numa pasta própria do repositório, com README.
-- **C. Correções no Core:** ajustar os alvos quebrados e mover os valores dependentes de versão para dados.
-- **D. Build no Linux:** `dotnet build` do Core e do mod de teste funcionando nesta máquina. Script de deploy para a pasta do jogo.
-- **E. Fechamento:** relatório atualizado.
+- **A. Build no Linux:** `Directory.Build.props` condicional que referencia `Terraria.exe`, o FNA (descobrir se está embutido no `Terraria.exe` ou se o Core precisa de outra referência para `Microsoft.Xna.Framework`) e o Harmony em `/tmp/terraria-in`. `scripts/build.sh` compila o Core e os mods.
+- **B. Deploy:** `scripts/deploy.sh` copia `build/` para `/tmp/terraria-out`; `--install` (rodado pelo `r`) copia para a pasta do jogo com backup.
+- **C. Teste de mods:** instalar o SkipIntro e os outros mods que compilarem; o `r` abre o jogo e manda os logs.
+- **D. Fechamento:** relatório atualizado.
 
 **Pronto quando:** no Terraria 1.4.6, abrindo pelo injetor, F6 abre o menu de mods, o SkipIntro (ou o mod escolhido) carrega e o log do Core não mostra erro de patch. Pendente de teste humano: o usuário confirma em jogo.
 
