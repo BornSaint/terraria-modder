@@ -139,6 +139,17 @@ Plano em [`plano-m2.md`](plano-m2.md). Commits `542660c` (A) e o deste relatóri
 - **Menores restantes:** `DistanceTiles` sempre põe o jogador à direita do Old Man, sem conferir se ali há bloco sólido.
 - **Pendente:** teste (4), fallback da Dungeon com Skeletron derrotado.
 
+## Teste dos 12 mods de exemplo (fora de marco, 2026-12-05)
+
+Pedido do usuário. Decisões: carga pelo log + uso básico pelo usuário, mundo e personagem novos de teste, instalação em 3 lotes, mods ficam instalados. Sem subagents.
+
+- **Lote 1 (QoL):** auto-buffs, quick-keys, pet-chests, storage-hub, whip-stacking, fps-unlocked. Testados pelo usuário: régua (K), quick stack (End), StorageHub (F5), FpsUnlocked em *Capped* 144, buff da Crystal Ball, PetChests (porquinho pelo pet), tocha automática. WhipStacking só pelo log (patch aplicado).
+- **Lote 2 (mundo/cheat):** admin-panel, item-spawner, biome-spread, randomizer, seed-lab. Testados: AdminPanel (painel, hora, teleporte Hell, god mode F9), ItemSpawner, painéis do Randomizer (Numpad /) e do SeedLab (F10). BiomeSpread só pelo log (`World loaded - spread DISABLED`).
+- **Lote 3:** debug-tools. Console (Ctrl + tecla "Tilde") com `help`; API em `localhost:7878` respondeu `status`, `mods` (14 Loaded), `health` (0 erros), `player`, `world`, `diagnostics`.
+- Log do Core: `Loaded 13 mod(s), 0 dependency error(s), 0 load error(s)` (14 com o debug-tools), 0 `ERROR`; único `WARN` é o StorageHub criando config de mundo novo.
+- **Correção no ItemSpawner** (commit `e739761`): o catálogo guardava os nomes no idioma em que foi montado. Agora a busca aceita também o nome em inglês (lido de `Terraria.Localization.Content.en-US.Items.json`, embutido no `Terraria.exe`) e o catálogo é refeito quando `Language.ActiveCulture` muda. Confirmado pelo usuário nos dois idiomas. `ItemID.Search` não compila nos mods (`IdDictionary` fica no ReLogic); usado `ContentSamples.ItemPersistentIdsByNetIds`.
+- **Atalhos no teclado ABNT2:** o 1.4.6 (FNA) lê as teclas pela posição do teclado americano. "Tilde" é a tecla `'` do ABNT2; o `\` padrão do AdminPanel não corresponde ao `\` do ABNT2. Basta refazer o atalho no F6. Sem mudança de código.
+
 ## Próximo passo: M3 (a definir)
 
 O usuário ainda não definiu o M3. Na próxima sessão, pergunte o objetivo e escreva `docs/plano-m3.md` no plan mode.
@@ -146,7 +157,8 @@ O usuário ainda não definiu o M3. Na próxima sessão, pergunte o objetivo e e
 ## Pendências
 
 - Teste do fallback do OldManSpawn (entrada da Dungeon) num mundo com Skeletron derrotado (M2, item 4).
-- Os 12 mods de exemplo além do SkipIntro compilam, mas não foram testados no 1.4.6.
+- Mods de exemplo: funções avançadas (Randomizer e SeedLab ligados, Mysterious Chest do StorageHub, multiplayer) não foram testadas no 1.4.6.
+- Nomes de teclas no F6 seguem o layout americano; avaliar exibir o nome do layout real (baixa prioridade).
 - `build.bat`/`deploy.bat` (Windows) não foram alterados nem testados com o `Directory.Build.props` (ele só age fora do Windows).
 
 - Avaliar se `docs/progresso.md` e `docs/plano-*.md` devem sair do site MkDocs (`exclude_docs` no `mkdocs.yml`).
