@@ -5,7 +5,7 @@ Este arquivo é o ponto de partida de cada sessão que adapta o TerrariaModder (
 ## Como usar este arquivo (instruções para o próximo agente)
 
 1. Leia este arquivo inteiro. Depois leia `CONTRIBUTING.md`, `docs/core-api-reference.md` e `docs/harmony-basics.md`.
-2. O M1 está feito (2026-12-05). O próximo é o M2 (primeiro mod próprio): escreva o plano em plan mode antes de implementar.
+2. O M1 está feito (2026-12-05). O próximo é o M2 (mod OldManSpawn), com plano aprovado em [`plano-m2.md`](plano-m2.md).
 3. Implemente **só o próximo marco** da tabela abaixo, na ordem núcleo (ferramenta de diff e Core) → integração (build e deploy) → mods de exemplo.
 4. Salve o plano da sessão em `docs/plano-mN.md`.
 5. Ao fechar o marco, siga a seção 4 do `WORK_TEMPLATE.md` e encerre a sessão.
@@ -47,7 +47,7 @@ Este arquivo é o ponto de partida de cada sessão que adapta o TerrariaModder (
 | Marco | Estado | Sessão |
 |---|---|---|
 | M1: build no Linux e teste de mods no Terraria 1.4.6 (single-player) | **feito** (2026-12-05, [`plano-m1.md`](plano-m1.md)) | 2026-12-05 |
-| **M2: primeiro mod próprio** | próximo (plano a escrever em plan mode) | — |
+| **M2: mod OldManSpawn (jogador começa ao lado do Old Man)** | próximo ([`plano-m2.md`](plano-m2.md), aprovado em 2026-12-05) | — |
 
 ## Ambiente
 
@@ -111,9 +111,9 @@ Plano em [`plano-m1.md`](plano-m1.md). Commits `029ce5b` (A), `6da28dd` (B) e o 
 - **Menores restantes:** resumo do build conta o SkipIntro entre os 13 mods; a falha de um mod comum não tem aviso no fim; "desfazer" do `--install` não apaga arquivos novos; `--help` cita o caminho do jogo desta máquina.
 - **Observação do teste humano:** a logo da Re-Logic ainda aparece. O SkipIntro só corta a animação quando o carregamento termina (13 s depois do patch neste teste); é o comportamento do mod original. Aceito pelo usuário.
 
-## Próximo passo: M2 (primeiro mod próprio)
+## Próximo passo: M2 (mod OldManSpawn)
 
-Criar um mod do usuário a partir de `templates/`, compilado e instalado com `scripts/build.sh` e `scripts/deploy.sh`. O objetivo e a mecânica do mod ainda não foram definidos: perguntar ao usuário em plan mode e escrever `docs/plano-m2.md`. Ler antes `docs/core-api-reference.md` e `docs/harmony-basics.md`. **Pronto quando:** o mod compila no Linux, aparece no F6 e faz o que o plano definir, sem erro no log (confirmado pelo usuário).
+Mod de teste `old-man-spawn` (`src/OldManSpawn`, a partir de `templates/`): ao entrar no mundo, o jogador é levado para o lado do Old Man; sem Old Man, para a entrada da Dungeon; liga/desliga no F6. Plano aprovado em [`plano-m2.md`](plano-m2.md) (2026-12-05). Ler antes `docs/core-api-reference.md` e `docs/harmony-basics.md`. **Pronto quando:** o mod compila no Linux, aparece no F6 e faz o que o plano definir, sem erro no log (confirmado pelo usuário).
 
 ## Pendências
 
