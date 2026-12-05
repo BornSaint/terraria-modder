@@ -26,7 +26,11 @@ Este arquivo é o ponto de partida de cada sessão que adapta o TerrariaModder (
 
 ## Regras do projeto
 
-- **Sem decompilação completa do jogo.** Os filtros de segurança podem bloquear isso. Use só metadados: liste tipos, métodos, campos e assinaturas por `System.Reflection` ou `Mono.Cecil` (o Cecil já vem em `core/deps`). Se precisar do corpo de um método, peça ao usuário que abra o ILSpy e cole **só aquele método**. Se algo for bloqueado, pare e avise o usuário. Não tente contornar.
+- **Decompilar à vontade, por classe ou método (decisão do usuário, 2026-12-05).** Use o `ilspycmd` (ILSpy de linha de comando) no `Terraria.exe`: `ilspycmd -t <Tipo> /tmp/terraria-in/Terraria.exe -r /tmp/terraria-in/xna -o <pasta>`. Instalação: `dotnet tool install ilspycmd --version 9.1.0.7988 --tool-path <pasta>`. Não há ganho prático em decompilar o jogo inteiro de uma vez, então decompile só o que o mod precisa.
+  - **Motivo (uso legítimo):** uma busca na web em 2026-12-05 mostrou que a Re-Logic apoia mods oficialmente. Ela levou o tModLoader para a Steam como DLC gratuita, junto com o Journey's End, e disse que estava "passando as chaves para os fãs" ([PC Gamer](https://www.pcgamer.com/terraria-mod-loader-steam-tmodloader), [GamingOnLinux](https://www.gamingonlinux.com/2020/04/modding-terraria-on-steam-is-about-to-get-easier-with-tmodloader-and-later-steam-workshop-for-it)). O próprio tModLoader é feito a partir do código decompilado do jogo, segundo o guia de contribuição dele ([GitHub](https://github.com/tModLoader/tModLoader)). Nenhuma declaração da Re-Logic sobre decompilação foi encontrada, nem a favor nem contra. Decompilar aqui serve só para escrever patches de interoperabilidade numa cópia própria do jogo.
+  - **Teste:** a classe `Terraria.Chest` (3699 linhas) foi decompilada e lida sem bloqueio.
+  - **Fora do git:** o código decompilado é da Re-Logic. Ele fica em `/tmp` ou numa pasta fora do repositório e nunca entra em commit (seria redistribuição).
+  - Se algo for bloqueado, pare e avise o usuário. Não tente contornar; a regra será revista.
 - **Não versionar arquivos do jogo.** `Terraria.exe` e as DLLs do XNA nunca entram no git.
 - **Valores de ajuste em dados:** nomes de métodos-alvo, IDs (ex.: `MessageID.Count`, o valor 6145 em `AssetSystem.cs`) e versões ficam em arquivo de dados quando mudarem entre versões, não fixos no código.
 - **Commits:** em português, para `origin main` do fork, terminando com "(MN, bloco X)".
@@ -55,7 +59,7 @@ Este arquivo é o ponto de partida de cada sessão que adapta o TerrariaModder (
 - Máquina: Artix Linux, usuário `t` **sem sudo**. Os comandos de root e os do usuário `r` rodam na sessão do `r`, nunca com `su - r`.
 - **O jogo está em `/mnt/transition/SteamLibrary/steamapps/common/Terraria`**, sem permissão de leitura para `t`. O prefixo do Proton fica em `/home/r/proton-pfx/105600` (fora do NTFS), definido nas opções de inicialização. Proton: **Experimental**.
 - **Ponte com o `r`:** o `r` copia os arquivos do jogo para `/tmp/terraria-in` (o `t` só lê). O `t` gera o build em `/tmp/terraria-out` e o `r` roda `scripts/deploy.sh --install`. Não mexer em outros diretórios pelo `socat` sem permissão explícita do usuário.
-- .NET SDK 8.0.133 instalado (`/usr/bin/dotnet`). Não há `mono` nem `ilspycmd`.
+- .NET SDK 8.0.133 instalado (`/usr/bin/dotnet`). Não há `mono`. O `ilspycmd` é instalado por `dotnet tool` (ver Regras do projeto).
 - O Terraria roda pelo Proton forçado, com estas opções de inicialização na Steam para abrir o injetor:
 
   ```
