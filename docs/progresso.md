@@ -19,6 +19,7 @@ Este arquivo é o ponto de partida de cada sessão que adapta o TerrariaModder (
 - **Multiplayer:** só single-player. Código de rede e de servidor dedicado (`src/Core/Net`, `src/Core/Server`) só precisa compilar e não quebrar o jogo solo.
 - **Prioridade:** baixa. O usuário quer gastar poucos tokens nesta fase.
 - **Sintoma atual:** no Terraria 1.4.6, F6 não abre o menu de mods. A Steam não oferece mais a 1.4.5 em "Versões do jogo e betas". A causa ainda não foi confirmada pelo log (`TerrariaInjector.log` e `TerrariaModder/core/logs/`).
+- **Achado (2026-12-05):** a pasta do jogo tem a versão **nativa para Linux** (`Terraria.bin.x86_64`, `FNA.dll`, sem XNA) e não há `TerrariaInjector.log` nem `core/logs/`. Ou seja, o Proton deixou de ser forçado e o injetor nunca rodou nessa instalação: com a versão nativa, `%command%` não contém `Terraria.exe` e a opção de inicialização não troca nada. O F6 funcionava antes, via Proton. **Decisão do usuário:** voltar ao Proton forçado (não portar para FNA). O `Terraria.exe` copiado antes para `/tmp/terraria-in` é o da versão nativa e precisa ser trocado pelo da versão Windows.
 
 ## Regras do projeto
 
