@@ -1391,12 +1391,8 @@ namespace DebugTools
                 return JsonObject(JsonPair("success", false), JsonPair("message", $"SaveAndQuit error: {ex.Message}"));
             }
 
-            // Wait up to 15s for world exit
-            var sw = System.Diagnostics.Stopwatch.StartNew();
-            while (!Main.gameMenu && sw.ElapsedMilliseconds < 15000)
-                System.Threading.Thread.Sleep(100);
-
-            if (!Main.gameMenu)
+            // Wait up to 60s for the save thread to finish (see MenuNavigator.WaitForSaveAndQuit)
+            if (!MenuNavigator.WaitForSaveAndQuit(60000))
             {
                 statusCode = 408;
                 return JsonObject(JsonPair("success", false), JsonPair("message", "Timeout waiting for world exit"));

@@ -31,6 +31,20 @@ namespace DebugTools
         }
 
         /// <summary>
+        /// Waits until WorldGen.SaveAndQuit has really finished. SaveAndQuit sets Main.gameMenu = true
+        /// and Main.menuMode = 10 synchronously, but saves the player and the world on a ThreadPool
+        /// thread and only sets Main.menuMode = 0 at the end. Loading a world before that races the
+        /// save: the load reads the old file and the save serializes a half-cleared world.
+        /// </summary>
+        internal static bool WaitForSaveAndQuit(int timeoutMs)
+        {
+            var sw = Stopwatch.StartNew();
+            while ((!Main.gameMenu || Main.menuMode == 10) && sw.ElapsedMilliseconds < timeoutMs)
+                Thread.Sleep(100);
+            return Main.gameMenu && Main.menuMode != 10;
+        }
+
+        /// <summary>
         /// Get current menu state including mode, available characters/worlds, and selection indices.
         /// </summary>
         public MenuState GetMenuState()
@@ -169,12 +183,8 @@ namespace DebugTools
                     _log.Warn($"[MenuNavigator] SaveAndQuit threw: {ex.Message}");
                 }
 
-                // Wait up to 15s for gameMenu to become true (world saved + title screen shown)
-                var exitSw = Stopwatch.StartNew();
-                while (!Main.gameMenu && exitSw.ElapsedMilliseconds < 15000)
-                    Thread.Sleep(100);
-
-                if (!Main.gameMenu)
+                // Wait up to 60s for the save thread to finish (world saved + title screen shown)
+                if (!WaitForSaveAndQuit(60000))
                     return NavigationResult.Fail("Timed out waiting for world exit after SaveAndQuit");
 
                 // Brief pause for title screen to stabilize
@@ -223,9 +233,7 @@ namespace DebugTools
             {
                 _log.Info("[MenuNavigator] JoinWorld: already in world, calling SaveAndQuit...");
                 try { WorldGen.SaveAndQuit(); } catch (Exception ex) { _log.Warn($"[MenuNavigator] SaveAndQuit threw: {ex.Message}"); }
-                var exitSw = Stopwatch.StartNew();
-                while (!Main.gameMenu && exitSw.ElapsedMilliseconds < 15000) Thread.Sleep(100);
-                if (!Main.gameMenu) return NavigationResult.Fail("Timed out waiting for world exit");
+                if (!MenuNavigator.WaitForSaveAndQuit(60000)) return NavigationResult.Fail("Timed out waiting for world exit");
                 Thread.Sleep(500);
             }
 
